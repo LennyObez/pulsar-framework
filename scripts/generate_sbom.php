@@ -10,37 +10,25 @@ declare(strict_types=1);
  *
  * Default output: sbom.json in the project root.
  *
- * This is the documented entry point (docs/compliance-ccf.md); the CI provenance
- * workflow calls tools/sbom/generate-sbom.php. Both now run the same code.
- *
- * They did not. This script used to carry its own 200-line CycloneDX builder that
- * read composer.lock by hand, while the framework already owned
- * {@see \Pulsar\SupplyChain\SbomGenerator} — reachable only through the other
- * entry point. Two independent implementations of one artefact is not redundancy,
- * it is a supply-chain hazard: the SBOM a human generates from the documentation
- * and the SBOM CI attests differ, and nothing compares them. The duplicate also
- * omitted the JavaScript dependency tree entirely, so the documented command
- * produced a materially incomplete bill of materials, and its unchecked
- * `(string) $package['name']` casts would have written the literal text "Array"
- * into a component name rather than failing.
+ * The documented entry point (docs/compliance-ccf.md); the CI provenance workflow
+ * calls tools/sbom/generate-sbom.php. Both run {@see SbomGenerator}, so the SBOM a
+ * human generates is the one CI attests.
  */
 
+use Pulsar\Core\Version;
 use Pulsar\SupplyChain\SbomGenerator;
 
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 
 /**
- * Read a JSON object, failing loudly rather than handing null to the generator.
- *
- * Deliberately not Pulsar\Tooling\Support\JsonDocument, which the sibling dev
- * scripts use: that class lives under autoload-dev, and this command is documented
- * for compliance operators (docs/compliance-ccf.md, DORA Art.28 / NIS2 Art.21(d)).
- * Running it against a production checkout installed with --no-dev must work, so it
- * cannot reach for a dev-only class. SbomGenerator itself is in src/ and is fine.
+ * Read a JSON object, failing loudly rather than handing null to the generator. The JsonDocument of the
+ * sibling dev scripts cannot serve here: it is autoload-dev, and compliance operators
+ * (docs/compliance-ccf.md) run this command on a production checkout installed with --no-dev.
  *
  * @return array<string, mixed>
  */
-$readJsonObject = static function (string $path): array {
+function sbom_read_object(string $path): array
+{
     $contents = file_get_contents($path);
 
     if ($contents === false) {
@@ -68,22 +56,27 @@ $readJsonObject = static function (string $path): array {
     }
 
     return $object;
-};
+}
 
-(static function (array $arguments) use ($readJsonObject): void {
-    $projectRoot = dirname(__DIR__);
-
-    // $arguments[0] is the script itself; the first positional argument is the
-    // output path, per the documented usage.
-    $outputPath = $projectRoot . '/sbom.json';
-
+/**
+ * The first positional argument, per the documented usage; $arguments[0] is the script itself.
+ *
+ * @param list<string> $arguments
+ */
+function sbom_output_path(array $arguments, string $default): string
+{
     foreach (array_slice($arguments, 1) as $argument) {
         if (is_string($argument) && !str_starts_with($argument, '-')) {
-            $outputPath = $argument;
-
-            break;
+            return $argument;
         }
     }
+
+    return $default;
+}
+
+(static function (array $arguments): void {
+    $projectRoot = dirname(__DIR__);
+    $outputPath = sbom_output_path($arguments, $projectRoot . '/sbom.json');
 
     $composerJsonPath = $projectRoot . '/composer.json';
     $composerLockPath = $projectRoot . '/composer.lock';
@@ -96,16 +89,16 @@ $readJsonObject = static function (string $path): array {
     }
 
     $composerJson = is_file($composerJsonPath)
-        ? $readJsonObject($composerJsonPath)
+        ? sbom_read_object($composerJsonPath)
         : null;
 
-    $composerLock = $readJsonObject($composerLockPath);
+    $composerLock = sbom_read_object($composerLockPath);
 
     $pnpmLockContents = is_file($pnpmLockPath)
         ? (string) file_get_contents($pnpmLockPath)
         : '';
 
-    $sbom = new SbomGenerator()->generate($composerJson, $composerLock, $pnpmLockContents);
+    $sbom = new SbomGenerator()->generate($composerJson, $composerLock, $pnpmLockContents, Version::full());
 
     $json = json_encode($sbom, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 

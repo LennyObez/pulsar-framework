@@ -107895,7 +107895,8 @@
                     "params": [
                         "?array $composerJson",
                         "?array $composerLock",
-                        "string $pnpmLockContents"
+                        "string $pnpmLockContents",
+                        "?string $rootVersion"
                     ],
                     "return": "array",
                     "static": false

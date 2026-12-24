@@ -38,6 +38,9 @@ final readonly class SbomGenerator
      * @param array<string, mixed>|null $composerJson Parsed composer.json
      * @param array<string, mixed>|null $composerLock Parsed composer.lock
      * @param string $pnpmLockContents Raw pnpm-lock.yaml contents (empty if none)
+     * @param string|null $rootVersion The root component's version, for a package whose
+     *     composer.json carries none, as a package published from git should not; an
+     *     empty string counts as none
      * @return array<string, mixed> CycloneDX 1.5 structure
      */
     #[NoDiscard]
@@ -45,6 +48,7 @@ final readonly class SbomGenerator
         ?array $composerJson,
         ?array $composerLock,
         string $pnpmLockContents = '',
+        ?string $rootVersion = null,
     ): array {
         $components = [];
 
@@ -59,13 +63,8 @@ final readonly class SbomGenerator
             $components = [...$components, ...$this->extractPnpmComponents($pnpmLockContents)];
         }
 
-        /** @var mixed $rawProjectName */
-        $rawProjectName = is_array($composerJson) ? ($composerJson['name'] ?? null) : null;
-        $projectName = is_string($rawProjectName) ? $rawProjectName : 'unknown';
-
-        /** @var mixed $rawProjectVersion */
-        $rawProjectVersion = is_array($composerJson) ? ($composerJson['version'] ?? null) : null;
-        $projectVersion = is_string($rawProjectVersion) ? $rawProjectVersion : 'unknown';
+        $projectName = self::declared($composerJson, 'name');
+        $projectVersion = $rootVersion !== null && $rootVersion !== '' ? $rootVersion : self::declared($composerJson, 'version');
 
         return [
             'bomFormat' => 'CycloneDX',
@@ -90,6 +89,19 @@ final readonly class SbomGenerator
             ],
             'components' => $components,
         ];
+    }
+
+    /**
+     * A string the root composer.json declares, 'unknown' when it does not.
+     *
+     * @param array<string, mixed>|null $composerJson
+     */
+    private static function declared(?array $composerJson, string $key): string
+    {
+        /** @var mixed $value */
+        $value = $composerJson[$key] ?? null;
+
+        return is_string($value) ? $value : 'unknown';
     }
 
     /**

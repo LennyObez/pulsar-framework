@@ -16,6 +16,7 @@ declare(strict_types=1);
  * @internal This is a build-time tool, not part of the framework runtime.
  */
 
+use Pulsar\Core\Version;
 use Pulsar\SupplyChain\SbomGenerator;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
@@ -50,7 +51,7 @@ require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
         : '';
 
     $generator = new SbomGenerator();
-    $sbom = $generator->generate($composerJson, $composerLock, $pnpmLockContents);
+    $sbom = $generator->generate($composerJson, $composerLock, $pnpmLockContents, Version::full());
 
     $json = json_encode($sbom, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 

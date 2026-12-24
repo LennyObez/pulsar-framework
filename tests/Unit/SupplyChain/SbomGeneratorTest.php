@@ -300,4 +300,32 @@ final class SbomGeneratorTest extends TestCase
 
         self::assertNotSame($sbom1['serialNumber'], $sbom2['serialNumber']);
     }
+
+    /**
+     * The root version given wins over composer.json; an empty one counts as none.
+     */
+    #[Test]
+    public function theRootVersionGivenNamesTheRootComponent(): void
+    {
+        $composer = ['name' => 'acme/app', 'version' => '1.2.3'];
+
+        $given = $this->generator->generate($composer, null, '', '2.0.0');
+        $empty = $this->generator->generate($composer, null, '', '');
+        $none = $this->generator->generate(['name' => 'acme/app'], null, '', '');
+
+        self::assertSame('2.0.0', self::rootComponentVersion($given));
+        self::assertSame('1.2.3', self::rootComponentVersion($empty));
+        self::assertSame('unknown', self::rootComponentVersion($none));
+    }
+
+    /**
+     * @param array<string, mixed> $sbom
+     */
+    private static function rootComponentVersion(array $sbom): mixed
+    {
+        self::assertIsArray($sbom['metadata']);
+        self::assertIsArray($sbom['metadata']['component']);
+
+        return $sbom['metadata']['component']['version'];
+    }
 }
