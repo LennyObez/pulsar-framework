@@ -34,6 +34,7 @@ use Pulsar\Routing\Route;
 use Pulsar\Security\Audit\AuditEntry;
 use Pulsar\Security\Audit\AuditEvent;
 use Pulsar\Security\Audit\AuditOutcome;
+use Pulsar\Tests\Support\CapturesErrorLog;
 
 use function count;
 use function in_array;
@@ -72,6 +73,8 @@ use function in_array;
 #[CoversClass(ModelBindingMiddleware::class)]
 final class BindingDenialAuditTest extends TestCase
 {
+    use CapturesErrorLog;
+
     #[Test]
     public function theMissingIdentityRefusesAndWritesNothingToTheChain(): void
     {
@@ -180,11 +183,15 @@ final class BindingDenialAuditTest extends TestCase
         // either: the caller is refused exactly as they would have been. Nor may
         // the failure vanish — with no logger wired it takes the server error
         // log, the last-resort channel the kernel uses for the same reason.
-        $this->expectOutputRegex('/Audit write failed for a model-binding denial/');
-
         $middleware = $this->middleware(new ThrowingAuditLogger(), denied: [AuditedRecord::class]);
+        $status = null;
 
-        self::assertSame(404, $this->dispatch($middleware, $this->request())->getStatusCode());
+        $written = $this->errorLogWritten(function () use ($middleware, &$status): void {
+            $status = $this->dispatch($middleware, $this->request())->getStatusCode();
+        });
+
+        self::assertSame(404, $status);
+        self::assertMatchesRegularExpression('/Audit write failed for a model-binding denial/', $written);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────

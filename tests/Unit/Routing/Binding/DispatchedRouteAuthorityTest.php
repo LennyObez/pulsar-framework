@@ -37,8 +37,7 @@ use Pulsar\Routing\Binding\ResolutionContext;
 use Pulsar\Routing\MatchedRoute;
 use Pulsar\Routing\Route;
 use Pulsar\Routing\RouteAccess;
-
-use function ini_get;
+use Pulsar\Tests\Support\CapturesErrorLog;
 
 /**
  * The route the binding layer decides from is the route the kernel dispatches.
@@ -87,6 +86,8 @@ use function ini_get;
 #[CoversClass(Kernel::class)]
 final class DispatchedRouteAuthorityTest extends TestCase
 {
+    use CapturesErrorLog;
+
     /**
      * The route actually being served. A regulated preset, no opt-out, so every
      * model it binds must pass the authorization hook.
@@ -284,18 +285,14 @@ final class DispatchedRouteAuthorityTest extends TestCase
         ));
 
         // The handler declares the entity, so an unfilled parameter is a
-        // TypeError the kernel reports through error_log(). Redirected, because
+        // TypeError the kernel reports through error_log(). Captured, because
         // the diagnostic is the expected outcome here rather than noise.
-        $previous = (string) ini_get('error_log');
-        $sink = sys_get_temp_dir() . '/pulsar-dispatch-authority-' . bin2hex(random_bytes(4)) . '.log';
-        ini_set('error_log', $sink);
+        $response = null;
 
-        try {
+        $this->errorLogWritten(function () use ($harness, &$response): void {
             $response = $harness->kernel->handle($this->request('/vaults/9'));
-        } finally {
-            ini_set('error_log', $previous);
-            @unlink($sink);
-        }
+        });
+        self::assertNotNull($response);
 
         self::assertSame(
             1,

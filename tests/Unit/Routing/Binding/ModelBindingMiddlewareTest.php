@@ -38,11 +38,14 @@ use Pulsar\Security\Audit\AuditEvent;
 use Pulsar\Security\Audit\AuditOutcome;
 use Pulsar\Tenancy\Tenant;
 use Pulsar\Tenancy\TenantContext;
+use Pulsar\Tests\Support\CapturesErrorLog;
 use stdClass;
 
 #[CoversClass(ModelBindingMiddleware::class)]
 final class ModelBindingMiddlewareTest extends TestCase
 {
+    use CapturesErrorLog;
+
     private AuthorizationHookInterface&Stub $authHook;
     private ResponseInterface $nextResponse;
 
@@ -1040,8 +1043,6 @@ final class ModelBindingMiddlewareTest extends TestCase
         // no logger wired into this middleware it goes to the server error log,
         // the same last-resort channel the kernel uses; see
         // AnonymousDenialAuditTest for the rest of that property.
-        $this->expectOutputRegex('/Audit write failed for a model-binding denial/');
-
         $model = new stdClass();
         $this->authHook->method('authorize')->willReturn(false);
 
@@ -1063,10 +1064,15 @@ final class ModelBindingMiddlewareTest extends TestCase
         $request = $this->createRequestWithRoute($matched);
         $handler = $this->createHandlerReturning($this->nextResponse);
 
-        // Should not throw despite audit failure
-        $response = $this->dispatch($middleware, $request, $handler);
+        // Must not throw despite the audit failure, and must not lose it.
+        $response = null;
 
-        self::assertSame(404, $response->getStatusCode());
+        $written = $this->errorLogWritten(function () use ($middleware, $request, $handler, &$response): void {
+            $response = $this->dispatch($middleware, $request, $handler);
+        });
+
+        self::assertSame(404, $response?->getStatusCode());
+        self::assertMatchesRegularExpression('/Audit write failed for a model-binding denial/', $written);
     }
 
     #[Test]

@@ -37,6 +37,7 @@ use Pulsar\Routing\Route;
 use Pulsar\Security\Audit\AuditEntry;
 use Pulsar\Security\Audit\AuditEvent;
 use Pulsar\Security\Audit\AuditOutcome;
+use Pulsar\Tests\Support\CapturesErrorLog;
 use RuntimeException;
 use Stringable;
 use Throwable;
@@ -97,6 +98,8 @@ use function in_array;
 #[CoversClass(BindingResolver::class)]
 final class AnonymousDenialAuditTest extends TestCase
 {
+    use CapturesErrorLog;
+
     private ?RequestHandlerInterface $handler = null;
 
     #[Test]
@@ -364,17 +367,19 @@ final class AnonymousDenialAuditTest extends TestCase
         // The line carries the reason and the exception and NOT the actor: the
         // server error log has no redaction, and a subject identifier does not
         // belong in it.
-        $this->expectOutputRegex('/Audit write failed for a model-binding denial \(reason=policy_denied\)/');
-
         $middleware = $this->middleware(
             new FailingAuditLogger(new RuntimeException('sink is full')),
             denied: [AnonymousDenialRecord::class],
         );
+        $status = null;
 
-        self::assertSame(
-            404,
-            $this->dispatch($middleware, $this->route(), '/audited/4181')->getStatusCode(),
-        );
+        $written = $this->errorLogWritten(function () use ($middleware, &$status): void {
+            $status = $this->dispatch($middleware, $this->route(), '/audited/4181')->getStatusCode();
+        });
+
+        self::assertSame(404, $status);
+        self::assertMatchesRegularExpression('/Audit write failed for a model-binding denial \(reason=policy_denied\)/', $written);
+        self::assertStringNotContainsString('4181', $written, 'the server error log must not carry the subject');
     }
 
     #[Test]
