@@ -1,24 +1,7 @@
 #!/usr/bin/env bash
-#
-# Pulsar Quality Gate
-#
-# The PHP half of this script used to be its own list -- CS-Fixer, PHPStan, Psalm,
-# PHPUnit -- which is to say a THIRD definition of "the gate", alongside
-# composer.json's `qa` script and .github/workflows/ci.yml. Three lists, no
-# coupling. This one silently omitted boundary enforcement, the class-shape
-# ratchet, malicious-code analysis, the version check, PSR-4 conformance, Semgrep
-# and the compliance report, while CONTRIBUTING.md pointed contributors at it as
-# "the same gate as CI".
-#
-# It now delegates. `composer qa` is the single definition of the PHP gate,
-# tools/ci/assert-qa-ci-parity.php asserts that CI runs every entry of it, and this
-# file adds only the JS/TS half, which lives in package.json rather than
-# composer.json and therefore cannot be a `qa` entry.
-#
-# Exit codes:
-#   0 - All checks passed
-#   1 - One or more checks failed
-#
+# Runs `composer qa`, the single definition of the PHP gate, then the four pnpm gates of package.json.
+# A missing toolchain fails the run: a skipped gate is not a pass.
+# Exit codes: 0 when every check passed, 1 otherwise.
 
 set -uo pipefail
 
@@ -57,11 +40,10 @@ if [ -d "node_modules" ]; then
         echo ""
     done
 else
-    echo "--- JS/TS: SKIPPED (node_modules not found, run 'pnpm install') ---"
+    echo "[FAIL] JS/TS: node_modules not found; run 'pnpm install --frozen-lockfile'."
+    echo "       CI runs pnpm lint, format:check, typecheck and test unconditionally."
     echo ""
-    echo "    CI runs these four checks unconditionally. Skipping them locally means"
-    echo "    this run did NOT cover what CI covers."
-    echo ""
+    FAILED=1
 fi
 
 echo "=== Quality Gate Summary ==="

@@ -166,11 +166,6 @@ final class PipelineGateCoverageTest extends TestCase
             'PENDING: needs a booted deployment claiming a control it does not exhibit. This is '
             . 'the script from the original finding -- it used to read a nonexistent file and '
             . 'exit 1 unconditionally -- so it is rewritten but still unwatched.',
-        'scripts/qa' =>
-            'PENDING: the entrypoint CONTRIBUTING.md points contributors at. It skips all four '
-            . 'pnpm gates with a printed warning when node_modules is absent and still exits 0, '
-            . 'so a local run reports "All checks passed" having covered none of the JS half. '
-            . 'The negative test runs it with node_modules hidden and asserts it refuses.',
     ];
 
     /**

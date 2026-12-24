@@ -16,28 +16,9 @@ use function str_replace;
 use const JSON_THROW_ON_ERROR;
 
 /**
- * Plants what the four pnpm gates exist to refuse, and observes each refusal.
- *
- * `pnpm lint`, `pnpm format:check` and `pnpm typecheck` are three steps of
- * .github/workflows/ci.yml and three lines of scripts/qa, and nothing had ever
- * watched any of them fail. That matters more here than for the PHP gates, because
- * scripts/qa skips all of them outright when node_modules is absent and still prints
- * "All checks passed" — so a local run has always been able to report success having
- * covered none of the JavaScript half.
- *
- * Each gate is driven through its real configuration:
- *
- *   pnpm lint .......... eslint.config.js, via --stdin-filename so the flat config
- *                        resolves rules for a path inside the repository without a
- *                        file being written into it.
- *   pnpm format:check .. .prettierrc.json, via --stdin-filepath, same reason.
- *   pnpm typecheck ..... tsconfig.json, via a fixture project that `extends` it, so
- *                        every strictness switch under test is the repository's own.
- *
- * The typecheck fixture violates one switch each, because `strict` alone is five
- * settings and the four beside it were each enabled deliberately: a diff dropping
- * `exactOptionalPropertyTypes` would leave `pnpm typecheck` green and silently allow
- * `{ label: undefined }` where the type says the property is absent.
+ * Plants what `pnpm lint`, `format:check` and `typecheck` exist to refuse, through the repository's own
+ * tools and settings: a checkout without node_modules fails here rather than skipping. The typecheck
+ * fixture violates one strictness switch each, since `strict` does not include them all.
  */
 #[GuardsGate(gate: 'pnpm lint', plants: 'a declared-and-never-read binding that @typescript-eslint/no-unused-vars must refuse')]
 #[GuardsGate(gate: 'pnpm format:check', plants: 'double quotes, a missing trailing comma and a missing semicolon against the committed .prettierrc.json')]
@@ -113,7 +94,7 @@ final class FrontendGateTest extends TestCase
     public function lintRefusesAnUnusedBindingAndAcceptsTheUnderscoreConvention(): void
     {
         [$status, $stdout] = $this->runCommand(
-            ['node', 'node_modules/eslint/bin/eslint.js', '--stdin', '--stdin-filename=' . self::LINTED_PATH, '--quiet', '--format=json'],
+            ['node', $this->tool('node_modules/eslint/bin/eslint.js'), '--stdin', '--stdin-filename=' . self::LINTED_PATH, '--quiet', '--format=json'],
             stdin: "export function probe(): number {\n  const unused = 1;\n  return 2;\n}\n",
         );
 
@@ -130,7 +111,7 @@ final class FrontendGateTest extends TestCase
         // The other direction: the configured argsIgnorePattern must still work, or
         // the refusal above is a gate that fails on everything.
         [$underscored] = $this->runCommand(
-            ['node', 'node_modules/eslint/bin/eslint.js', '--stdin', '--stdin-filename=' . self::LINTED_PATH, '--quiet', '--format=json'],
+            ['node', $this->tool('node_modules/eslint/bin/eslint.js'), '--stdin', '--stdin-filename=' . self::LINTED_PATH, '--quiet', '--format=json'],
             stdin: "export function probe(): number {\n  const _unused = 1;\n  return 2;\n}\n",
         );
 
@@ -175,7 +156,7 @@ final class FrontendGateTest extends TestCase
 
         [$status, $stdout] = $this->runCommand([
             'node',
-            'node_modules/typescript/bin/tsc',
+            $this->tool('node_modules/typescript/bin/tsc'),
             '--noEmit',
             '-p',
             $project . '/tsconfig.json',
@@ -253,9 +234,27 @@ final class FrontendGateTest extends TestCase
     private function prettier(string $source): array
     {
         return $this->runCommand(
-            ['node', 'node_modules/prettier/bin/prettier.cjs', '--check', '--stdin-filepath', self::LINTED_PATH],
+            ['node', $this->tool('node_modules/prettier/bin/prettier.cjs'), '--check', '--stdin-filepath', self::LINTED_PATH],
             stdin: $source,
         );
+    }
+
+    /**
+     * A JavaScript tool that must be installed: a missing module also exits 1, which
+     * would read as the gate refusing the planted defect.
+     */
+    private function tool(string $relativePath): string
+    {
+        [$status, $version, $error] = $this->runCommand(['node', '--version']);
+
+        self::assertSame(0, $status, 'node is not on PATH, so no JavaScript gate can be driven: ' . $version . $error);
+        self::assertFileExists(
+            $this->repositoryRoot() . '/' . $relativePath,
+            'The JavaScript toolchain is not installed; run `pnpm install --frozen-lockfile`. These gates '
+            . 'are refused only by the real tools, so their absence is a failure, not a skip.',
+        );
+
+        return $relativePath;
     }
 
     /**
