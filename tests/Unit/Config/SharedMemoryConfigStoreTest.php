@@ -13,6 +13,7 @@ use Pulsar\Config\SharedMemoryConfigStore;
 use Pulsar\Core\Wiring\ConfigLoaderRegistrar;
 use Pulsar\Core\Wiring\WiringList;
 use ReflectionClass;
+use ReflectionProperty;
 use RuntimeException;
 
 use function array_fill_keys;
@@ -24,8 +25,11 @@ use function dirname;
 use function enum_exists;
 use function extension_loaded;
 use function implode;
+use function pack;
 use function preg_match_all;
 use function serialize;
+use function shmop_open;
+use function shmop_write;
 use function sort;
 use function unserialize;
 
@@ -96,6 +100,33 @@ final class SharedMemoryConfigStoreTest extends TestCase
 
         self::assertNull($store->read());
         self::assertFalse($store->exists());
+    }
+
+    /**
+     * A header announcing more bytes than the segment holds is invalid data, null as
+     * read() documents, never an error raised into the worker.
+     */
+    #[Test]
+    public function readReturnsNullWhenTheHeaderOverstatesTheSegment(): void
+    {
+        if (!extension_loaded('shmop')) {
+            self::markTestSkipped('ext-shmop not available');
+        }
+
+        $store = new SharedMemoryConfigStore(hmacKey: self::VALID_KEY, projectId: 'test_overstated_' . uniqid());
+        $store->write(new ConfigRepository());
+
+        try {
+            $key = new ReflectionProperty($store, 'shmKey')->getValue($store);
+            self::assertIsInt($key);
+            $segment = shmop_open($key, 'w', 0, 0);
+            self::assertNotFalse($segment);
+            shmop_write($segment, pack('N', 1_000_000), 0);
+
+            self::assertNull($store->read());
+        } finally {
+            $store->delete();
+        }
     }
 
     #[Test]

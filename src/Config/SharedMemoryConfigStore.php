@@ -16,6 +16,7 @@ use function md5;
 use function shmop_delete;
 use function shmop_open;
 use function shmop_read;
+use function shmop_size;
 use function shmop_write;
 use function strlen;
 use function substr;
@@ -281,17 +282,20 @@ final class SharedMemoryConfigStore
             return null;
         }
 
-        $header = shmop_read($shm, 0, self::HEADER_SIZE);
-
-        if (strlen($header) < self::HEADER_SIZE) {
+        if (shmop_size($shm) < self::HEADER_SIZE + self::HMAC_SIZE) {
             return null;
         }
+
+        $header = shmop_read($shm, 0, self::HEADER_SIZE);
 
         /** @var array{1: int} $unpacked */
         $unpacked = unpack('N', $header);
         $dataLength = $unpacked[1];
 
-        if ($dataLength <= 0 || $dataLength > $this->maxSize) {
+        // A length the segment cannot hold is invalid data, not a read error to raise.
+        if ($dataLength <= 0 || $dataLength > $this->maxSize
+            || self::HEADER_SIZE + self::HMAC_SIZE + $dataLength > shmop_size($shm)
+        ) {
             return null;
         }
 

@@ -666,7 +666,7 @@
     "q1|src/Config/ConfigManager.php|408|Pulsar\\Config\\ConfigRepository",
     "q1|src/Config/ConfigManagerInterface.php|26|Pulsar\\Config\\ConfigRepository",
     "q1|src/Config/ConfigManagerInterface.php|33|Pulsar\\Config\\Environment",
-    "q1|src/Config/SharedMemoryConfigStore.php|275|Pulsar\\Config\\ConfigRepository",
+    "q1|src/Config/SharedMemoryConfigStore.php|276|Pulsar\\Config\\ConfigRepository",
     "q1|src/Console/Application.php|48|Pulsar\\Core\\Kernel",
     "q1|src/Console/Application.php|410|Pulsar\\Core\\Kernel",
     "q1|src/Console/Command/BuildCommand.php|693|Pulsar\\Config\\ConfigRepository",
