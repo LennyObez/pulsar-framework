@@ -12,11 +12,15 @@ use Pulsar\Http\Message\Response;
 use Pulsar\Http\Message\ServerRequest;
 use Pulsar\Tests\Benchmark\Support\BootBenchmarkKernel;
 use Pulsar\Tests\Support\Gates\GuardsGate;
+use Pulsar\Tests\Unit\Tooling\Fixture\PerformanceBudget\Erroring\ErroringBench;
 use Pulsar\Tests\Unit\Tooling\Support\InvokesCiScript;
 use RuntimeException;
 
+use function array_filter;
+use function array_values;
 use function assert;
 use function bin2hex;
+use function explode;
 use function file_get_contents;
 use function file_put_contents;
 use function is_array;
@@ -27,6 +31,7 @@ use function preg_match;
 use function preg_replace;
 use function random_bytes;
 use function realpath;
+use function str_starts_with;
 use function sys_get_temp_dir;
 use function unlink;
 
@@ -64,6 +69,7 @@ final class PerformanceBudgetGateTest extends TestCase
     private const string PHPBENCH = __DIR__ . '/../../../vendor/bin/phpbench';
     private const string CONFIG = __DIR__ . '/../../../tools/php/phpbench.json';
     private const string WORKFLOW = __DIR__ . '/../../../.github/workflows/ci.yml';
+    private const string COMPOSER = __DIR__ . '/../../../composer.json';
 
     /** @var list<string> */
     private array $written = [];
@@ -101,6 +107,45 @@ final class PerformanceBudgetGateTest extends TestCase
         // a runner that could not start (1), and a step checking only for 1 would
         // walk past every failed assertion.
         self::assertSame(2, $status, $stdout . $stderr);
+    }
+
+    /**
+     * A subject that errors fails the gate, and the log says why.
+     */
+    #[Test]
+    public function itReportsWhyASubjectErrored(): void
+    {
+        [$status, $stdout, $stderr] = $this->runBenchmarks('Erroring');
+
+        self::assertNotSame(0, $status, $stdout . $stderr);
+        self::assertStringContainsString(
+            ErroringBench::MESSAGE,
+            $stdout . $stderr,
+            'phpbench failed on an erroring subject without printing the error, so the CI log of '
+            . 'a red Tier A job gives no reason for it.',
+        );
+    }
+
+    /**
+     * Budgets are timed on a monotonic clock, so a wall-clock step cannot skew one.
+     *
+     * The fixture inspects the script that calls it; the stock executor, planted
+     * back, must be refused by the same fixture.
+     */
+    #[Test]
+    public function itTimesSubjectsOnAMonotonicClock(): void
+    {
+        [$status, $stdout, $stderr] = $this->runBenchmarks('Monotonic');
+
+        self::assertSame(0, $status, 'the configured executor does not time with hrtime(): ' . $stdout . $stderr);
+
+        [$planted, $plantedOut, $plantedErr] = $this->runBenchmarks('Monotonic', ['runner.executor' => 'remote']);
+
+        self::assertNotSame(
+            0,
+            $planted,
+            'the fixture accepted the wall-clock executor, so it cannot tell the two apart: ' . $plantedOut . $plantedErr,
+        );
     }
 
     /**
@@ -308,9 +353,11 @@ final class PerformanceBudgetGateTest extends TestCase
      * here too — the settings that make a budget mean the same thing on every
      * machine. Only the two paths are redirected at the fixture.
      *
+     * @param array<string, string> $overrides configuration keys replaced for a planted run
+     *
      * @return array{0: int, 1: string, 2: string} exit code, stdout, stderr
      */
-    private function runBenchmarks(string $fixture): array
+    private function runBenchmarks(string $fixture, array $overrides = []): array
     {
         /** @var mixed $decoded */
         $decoded = json_decode((string) file_get_contents(self::CONFIG), true, 512, JSON_THROW_ON_ERROR);
@@ -324,19 +371,37 @@ final class PerformanceBudgetGateTest extends TestCase
 
         $decoded['runner.bootstrap'] = $bootstrap;
         $decoded['runner.path'] = $path;
+        $decoded = [...$decoded, ...$overrides];
 
         $configPath = sys_get_temp_dir() . '/pulsar-phpbench-' . bin2hex(random_bytes(6)) . '.json';
         $this->written[] = $configPath;
         file_put_contents($configPath, json_encode($decoded, JSON_THROW_ON_ERROR));
 
-        // The flags `composer bench:ci` uses, so what is under test is the gate CI
-        // runs rather than a friendlier invocation of the same tool.
-        return $this->runScript(
-            self::PHPBENCH,
-            'run',
-            '--config=' . $configPath,
-            '--report=default',
-            '--progress=none',
-        );
+        // The flags read from `composer bench:ci` itself, so what is under test is
+        // the gate CI runs rather than a friendlier invocation of the same tool.
+        return $this->runScript(self::PHPBENCH, 'run', '--config=' . $configPath, ...$this->benchCiFlags());
+    }
+
+    /**
+     * The options of the `bench:ci` composer script, its --config excepted.
+     *
+     * @return list<string>
+     */
+    private function benchCiFlags(): array
+    {
+        /** @var mixed $composer */
+        $composer = json_decode((string) file_get_contents(self::COMPOSER), true, 512, JSON_THROW_ON_ERROR);
+        $script = is_array($composer) && is_array($composer['scripts'] ?? null) ? $composer['scripts']['bench:ci'] ?? null : null;
+
+        self::assertIsString($script, 'composer.json no longer defines bench:ci as a single command');
+
+        $flags = array_values(array_filter(
+            explode(' ', $script),
+            static fn(string $token): bool => str_starts_with($token, '--') && !str_starts_with($token, '--config='),
+        ));
+
+        self::assertNotSame([], $flags, 'bench:ci passes no options, so this test would run a different command');
+
+        return $flags;
     }
 }

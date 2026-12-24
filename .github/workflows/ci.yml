@@ -894,22 +894,18 @@ jobs:
       - run: composer install --no-interaction --no-progress
 
       - name: Run benchmarks/ suite
-        # Advisory by declaration, now that pipefail lets a breach reach the
-        # runner at all. These budgets were never calibrated on shared CI
-        # hardware, and this tree is the component harness rather than the
-        # request-class contract — Tier A is what blocks a merge. A breach here
-        # marks the step failed-but-tolerated in the UI, which is the signal the
-        # swallowed exit code used to destroy.
+        # Advisory: these budgets are not calibrated on shared CI hardware, and
+        # Tier A is what blocks a merge. The shared config pins the interpreter
+        # and the monotonic executor, as for Tier A.
         continue-on-error: true
         run: |
           vendor/bin/phpbench run benchmarks/ \
-            --bootstrap=vendor/autoload.php \
+            --config=tools/php/phpbench.json \
             --report=default \
-            --progress=none \
+            --progress=plain \
             --iterations=3 \
             --revs=100 \
             --warmup=1 \
-            --time-unit=microseconds \
             2>&1 | tee benchmark-library.txt
 
       - name: Upload benchmark results

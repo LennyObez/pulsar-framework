@@ -87,6 +87,11 @@ zero, Xdebug off — so a budget means the same thing on CI as on the machine it
 on. Xdebug alone moved the kernel-boot subject by 2.2x. **Nothing in the Tier A step may
 set ini flags**; doing so silently invalidates every budget in `tests/Benchmark`.
 
+The interval is timed on a monotonic clock. `tools/php/phpbench.json` selects the
+`monotonic` executor (`tools/bench/src/MonotonicClockExtension.php`), the stock remote
+executor with `hrtime()` in place of `microtime()`, so a wall-clock adjustment during an
+iteration can neither skew a budget nor abort the run with a negative time.
+
 The memory-peak scenarios run in their own processes under the same pinned settings, and
 each reports the request's peak allocation above the loaded autoloader, in exact bytes: a
 development install's autoloader eagerly includes tooling a production install never

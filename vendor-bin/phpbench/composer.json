@@ -1,0 +1,18 @@
+{
+  "$schema": "https://getcomposer.org/schema.json",
+  "description": "PHPBench, in its own dependency tree. Benchmarks are declared with attributes and tools/php/phpbench.json sets runner.annotations to false, so the annotation reader is never built and its abandoned doctrine/annotations dependency is replaced rather than installed.",
+  "require": {
+    "phpbench/phpbench": "^1.7"
+  },
+  "replace": {
+    "doctrine/annotations": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Pulsar\\Tooling\\Bench\\": "../../tools/bench/src/"
+    }
+  },
+  "config": {
+    "sort-packages": true
+  }
+}

@@ -83,8 +83,12 @@ parameters:
     # without this, every Psalm\Plugin reference reads as an unknown class and the
     # plugin silently stops being type-checked — 99 errors, and the plugin is the
     # thing that decides what Psalm considers dead code.
+    # PHPBench lives in vendor-bin/phpbench/ for the same reason; the benchmarks'
+    # attributes and the monotonic executor extension are typed against it.
     scanDirectories:
         - ../../vendor-bin/psalm/vendor/vimeo/psalm/src
+        - ../../vendor-bin/phpbench/vendor/phpbench/phpbench/lib
+        - ../../vendor-bin/phpbench/vendor/phpbench/container/lib
     bootstrapFiles:
         - ../../scripts/boundary_check.php
     # Symbols that are genuinely absent from the analysis environment, so every

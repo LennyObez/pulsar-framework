@@ -119,6 +119,7 @@ checks CI runs directly (`scripts/boundary_check.php`, `scripts/wiring_check.php
 
 ### `vendor-bin/`
 
-Isolated dependency trees for analysers whose own requirements would otherwise constrain
-the framework's. Each tool's `composer.json` and `composer.lock` are tracked, so the
-analyser version is pinned and reproducible; the packages they install are not.
+Isolated dependency trees for development tools, the analyser and the benchmark runner, whose
+own requirements would otherwise constrain the framework's. Each tool's `composer.json` and
+`composer.lock` are tracked, so its version is pinned and reproducible; the packages they
+install are not.

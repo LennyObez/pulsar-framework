@@ -334,11 +334,14 @@ The manifest validator checks these contracts before benchmark execution. Removi
 
 #### PHPBench
 
-Benchmarks run with [PHPBench](https://phpbench.readthedocs.io/), configured in `tools/php/phpbench.json`:
+Benchmarks run with [PHPBench](https://phpbench.readthedocs.io/), configured in `tools/php/phpbench.json`, shown here without its schema and report generators:
 
 ```json
 {
-  "runner.bootstrap": "../../vendor/autoload.php",
+  "core.extensions": ["Pulsar\\Tooling\\Bench\\MonotonicClockExtension"],
+  "runner.executor": "monotonic",
+  "runner.annotations": false,
+  "runner.bootstrap": "../../tools/php/bootstrap.php",
   "runner.path": "../../tests/Benchmark",
   "runner.file_pattern": "*Bench.php",
   "runner.iterations": [5],
@@ -358,6 +361,9 @@ Benchmarks run with [PHPBench](https://phpbench.readthedocs.io/), configured in 
 
 Configuration breakdown:
 
+- **executor**: `monotonic`, from `core.extensions`. It times each benchmark with `hrtime()`,
+  so a wall-clock adjustment during a run cannot move a budget.
+- **annotations**: off. Benchmarks are configured by PHP attributes alone.
 - **iterations**: 5. Each benchmark runs 5 times to measure variance.
 - **revs**: 1000. Each iteration executes the benchmark 1000 revolutions for statistical stability.
 - **warmup**: 1. One warmup iteration runs before measurement to prime caches and JIT.

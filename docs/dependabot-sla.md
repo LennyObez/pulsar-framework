@@ -113,8 +113,9 @@ cadence policies described in ADR-0031.
 ### What enforces the scope
 
 - `.github/dependabot.yml` carries one entry per manifest directory:
-  `/`, `/vendor-bin/psalm`, `/extensions/auth`, npm `/`, and GitHub
-  Actions. A directory absent from that list is proposed nothing, ever.
+  `/`, `/vendor-bin/psalm`, `/vendor-bin/phpbench`, `/extensions/auth`,
+  npm `/`, and GitHub Actions. A directory absent from that list is
+  proposed nothing, ever; a test holds every `vendor-bin/` tree to it.
 - `.github/workflows/dependency-audit.yml` audits the root tree, then
   every extension manifest declaring third-party requirements — it
   resolves each to a throwaway lock and runs `composer audit` against

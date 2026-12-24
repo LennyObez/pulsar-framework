@@ -1,5 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/phpbench/phpbench/main/phpbench.schema.json",
+  "core.extensions": ["Pulsar\\Tooling\\Bench\\MonotonicClockExtension"],
+  "runner.executor": "monotonic",
+  "runner.annotations": false,
   "runner.bootstrap": "../../tools/php/bootstrap.php",
   "runner.path": "../../tests/Benchmark",
   "runner.file_pattern": "*Bench.php",
