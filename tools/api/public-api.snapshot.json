@@ -5104,6 +5104,18 @@
                     "return": null,
                     "static": false
                 },
+                "algorithmVersion": {
+                    "params": [],
+                    "return": "int",
+                    "static": false
+                },
+                "algorithmVersionFor": {
+                    "params": [
+                        "int $bytesPerCode"
+                    ],
+                    "return": "int",
+                    "static": true
+                },
                 "canonicalize": {
                     "params": [
                         "string $code"
@@ -5257,6 +5269,13 @@
                     ],
                     "return": "string",
                     "static": false
+                },
+                "isLabelPart": {
+                    "params": [
+                        "string $value"
+                    ],
+                    "return": "bool",
+                    "static": true
                 },
                 "period": {
                     "params": [],
@@ -14820,7 +14839,7 @@
                         "int $recoveryCodeCount",
                         "int $recoveryCodeBytes",
                         "int $stepUpTimeoutMinutes",
-                        "int $recoveryCodeAlgorithmVersion",
+                        "?int $recoveryCodeAlgorithmVersion",
                         "bool $allowInMemory",
                         "array $unknownKeys"
                     ],

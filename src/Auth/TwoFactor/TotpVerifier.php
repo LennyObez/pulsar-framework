@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Pulsar\Auth\TwoFactor;
 
+use InvalidArgumentException;
 use Pulsar\Api\Api;
 use SensitiveParameter;
 
 use function hash_equals;
 use function intdiv;
+use function sprintf;
 
 /**
  * Verifies TOTP codes with a configurable time window to account for clock drift.
@@ -19,10 +21,22 @@ use function intdiv;
 #[Api(since: '1.0.0')]
 final readonly class TotpVerifier
 {
+    /** RFC 6238 §5.2 recommends one step; each step more widens what a guess can hit. */
+    public const int MAX_WINDOW = 2;
+
+    /**
+     * @param int $window Adjacent time steps accepted on either side of the current one
+     *
+     * @throws InvalidArgumentException When the window is negative or wider than MAX_WINDOW
+     */
     public function __construct(
         private TotpGenerator $generator,
         private int $window = 1,
-    ) {}
+    ) {
+        if ($window < 0 || $window > self::MAX_WINDOW) {
+            throw new InvalidArgumentException(sprintf('A TOTP window is 0 to 2 steps; %d was given.', $window));
+        }
+    }
 
     /**
      * Verify a TOTP code against the given secret.

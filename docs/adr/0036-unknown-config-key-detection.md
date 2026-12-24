@@ -66,6 +66,14 @@ Warnings are surfaced at boot by `ConfigDiagnosticsReporter` through the real
 logger; strict mode aggregates every unknown key into one `ConfigException` so
 the operator sees them all at once rather than one failed boot at a time.
 
+### A known key whose value cannot be read
+
+A section whose settings protect an account refuses such a value at boot, with a
+`ConfigException` naming the key, instead of taking the default. `TwoFactorConfig`
+does so for a value of the wrong type and for one outside what the two-factor
+services accept. An absent or null key still takes its default. The check sits in the
+constructor, so a DTO built in code meets the same rule as one read from a file.
+
 ## Consequences
 
 - **The migration is complete for every root section.** Measured at rc.12: 69 config DTOs

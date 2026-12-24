@@ -121,15 +121,8 @@ final readonly class CmsAdminControllerProvider
     ): void {
         // === Shared dependencies ===
 
-        /** @var GateInterface|null $gate */
-        $gate = $container->has(GateInterface::class)
-            ? $container->get(GateInterface::class)
-            : null;
-
-        /** @var TemplateEngineInterface|null $templateEngine */
-        $templateEngine = $container->has(TemplateEngineInterface::class)
-            ? $container->get(TemplateEngineInterface::class)
-            : null;
+        $gate = self::optional($container, GateInterface::class);
+        $templateEngine = self::optional($container, TemplateEngineInterface::class);
 
         // Rate limiter (optional; only when cache is available)
         /** @var CmsRateLimiter|null $rateLimiter */
@@ -147,22 +140,16 @@ final readonly class CmsAdminControllerProvider
         // PublishingStateMachine (utility, no deps)
         $publishingStateMachine = new PublishingStateMachine();
 
-        // TOTP services (for TwoFactorController)
-        $totpGenerator = new TotpGenerator();
-        $totpVerifier = new TotpVerifier($totpGenerator);
-        $recoveryCodeGenerator = new RecoveryCodeGenerator();
+        // The TOTP services the auth wiring configured, where the extension's trust tier resolves them: the
+        // CMS then holds the core's digits, period, window and code size. Defaults otherwise.
+        $totpGenerator = self::optional($container, TotpGenerator::class) ?? new TotpGenerator();
+        $totpVerifier = self::optional($container, TotpVerifier::class) ?? new TotpVerifier($totpGenerator);
+        $recoveryCodeGenerator = self::optional($container, RecoveryCodeGenerator::class) ?? new RecoveryCodeGenerator();
 
         // === DashboardController (all params nullable; always registrable) ===
 
-        /** @var EditorialWorkflowServiceInterface|null $workflowService */
-        $workflowService = $container->has(EditorialWorkflowServiceInterface::class)
-            ? $container->get(EditorialWorkflowServiceInterface::class)
-            : null;
-
-        /** @var SettingsServiceInterface|null $settingsService */
-        $settingsService = $container->has(SettingsServiceInterface::class)
-            ? $container->get(SettingsServiceInterface::class)
-            : null;
+        $workflowService = self::optional($container, EditorialWorkflowServiceInterface::class);
+        $settingsService = self::optional($container, SettingsServiceInterface::class);
 
         $container->instance(
             DashboardController::class,
@@ -306,7 +293,7 @@ final readonly class CmsAdminControllerProvider
             new UserController(
                 $container->get(CmsUserRepositoryInterface::class),
                 $auditLogger,
-                $container->has(AccountSectionRegistry::class) ? $container->get(AccountSectionRegistry::class) : null,
+                self::optional($container, AccountSectionRegistry::class),
                 $gate,
                 $templateEngine,
             ),
@@ -317,7 +304,7 @@ final readonly class CmsAdminControllerProvider
             new CustomerController(
                 $container->get(CustomerRepositoryInterface::class),
                 $container->get(AccountSectionRegistry::class),
-                $container->has(OrderRepositoryInterface::class) ? $container->get(OrderRepositoryInterface::class) : null,
+                self::optional($container, OrderRepositoryInterface::class),
                 $auditLogger,
                 $gate,
                 $templateEngine,
@@ -352,10 +339,7 @@ final readonly class CmsAdminControllerProvider
             );
 
             // Business profile settings controller (needs SettingsService + BusinessProfileProvider)
-            /** @var BusinessProfileProviderInterface|null $businessProfileProvider */
-            $businessProfileProvider = $container->has(BusinessProfileProviderInterface::class)
-                ? $container->get(BusinessProfileProviderInterface::class)
-                : null;
+            $businessProfileProvider = self::optional($container, BusinessProfileProviderInterface::class);
 
             if ($businessProfileProvider !== null) {
                 $container->instance(
@@ -432,11 +416,6 @@ final readonly class CmsAdminControllerProvider
             /** @var ImportExportServiceInterface $importExport */
             $importExport = $container->get(ImportExportServiceInterface::class);
 
-            /** @var MediaBundleExporterInterface|null $mediaBundleExporter */
-            $mediaBundleExporter = $container->has(MediaBundleExporterInterface::class)
-                ? $container->get(MediaBundleExporterInterface::class)
-                : null;
-
             $container->instance(
                 ExportController::class,
                 new ExportController(
@@ -445,20 +424,10 @@ final readonly class CmsAdminControllerProvider
                     $container->get(ContentTranslationRepositoryInterface::class),
                     $container->get(ContentBlockRepositoryInterface::class),
                     $gate,
-                    $mediaBundleExporter,
+                    self::optional($container, MediaBundleExporterInterface::class),
                     $templateEngine,
                 ),
             );
-
-            /** @var ImportAnalyzer|null $importAnalyzer */
-            $importAnalyzer = $container->has(ImportAnalyzer::class)
-                ? $container->get(ImportAnalyzer::class)
-                : null;
-
-            /** @var MediaBundleImporter|null $mediaBundleImporter */
-            $mediaBundleImporter = $container->has(MediaBundleImporter::class)
-                ? $container->get(MediaBundleImporter::class)
-                : null;
 
             /** @var SafeHtmlPolicy $safeHtmlPolicy */
             $safeHtmlPolicy = $container->get(SafeHtmlPolicy::class);
@@ -472,8 +441,8 @@ final readonly class CmsAdminControllerProvider
                     $container->get(ContentTranslationRepositoryInterface::class),
                     $csvImporter,
                     $gate,
-                    $importAnalyzer,
-                    $mediaBundleImporter,
+                    self::optional($container, ImportAnalyzer::class),
+                    self::optional($container, MediaBundleImporter::class),
                     $templateEngine,
                 ),
             );
@@ -583,5 +552,19 @@ final readonly class CmsAdminControllerProvider
                 ),
             );
         }
+    }
+
+    /**
+     * The bound service, or null when nothing binds it.
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $id
+     *
+     * @return T|null
+     */
+    private static function optional(ContainerInterface $container, string $id): ?object
+    {
+        return $container->has($id) ? $container->get($id) : null;
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Extension\Cms\Http\Controller\Admin;
 
+use InvalidArgumentException;
 use Psr\Http\Message\ServerRequestInterface;
 use Pulsar\Api\Internal;
 use Pulsar\Audit\AuditLoggerInterface;
@@ -80,21 +81,17 @@ final readonly class TwoFactorController extends AbstractAdminController
             return Response::json(['error' => 'Too many requests'], 429);
         }
 
-        /** @var array<string, mixed> $body */
-        $body = (array) ($request->getParsedBody() ?? []);
-        /** @var mixed $rawAccountName */
-        $rawAccountName = $body['account_name'] ?? null;
-        $accountName = is_string($rawAccountName) ? $rawAccountName : $identity->id();
-        /** @var mixed $rawIssuer */
-        $rawIssuer = $body['issuer'] ?? null;
-        $issuer = is_string($rawIssuer) ? $rawIssuer : 'PulsarCMS';
+        [$accountName, $issuer] = self::enrollmentLabel($request, $identity->id());
 
         // Generate a new TOTP secret
         $secret = $this->totpGenerator->generateSecret();
         $base32Secret = $this->totpGenerator->encodeSecretBase32($secret);
 
-        // Generate the provisioning URI
-        $provisioningUri = $this->totpGenerator->provisioningUri($secret, $accountName, $issuer);
+        try {
+            $provisioningUri = $this->totpGenerator->provisioningUri($secret, $accountName, $issuer);
+        } catch (InvalidArgumentException $refused) {
+            return Response::json(['error' => $refused->getMessage()], 422);
+        }
 
         // Generate QR code SVG
         $qrSvg = $this->qrCodeEncoder->encode($provisioningUri);
@@ -315,4 +312,24 @@ final readonly class TwoFactorController extends AbstractAdminController
         ]);
     }
 
+    /**
+     * The account name and issuer an authenticator app shows: what the request asks for, else the
+     * user's id and the CMS's name.
+     *
+     * @return array{string, string}
+     */
+    private static function enrollmentLabel(ServerRequestInterface $request, string $userId): array
+    {
+        /** @var array<string, mixed> $body */
+        $body = (array) ($request->getParsedBody() ?? []);
+        /** @var mixed $accountName */
+        $accountName = $body['account_name'] ?? null;
+        /** @var mixed $issuer */
+        $issuer = $body['issuer'] ?? null;
+
+        return [
+            is_string($accountName) ? $accountName : $userId,
+            is_string($issuer) ? $issuer : 'PulsarCMS',
+        ];
+    }
 }

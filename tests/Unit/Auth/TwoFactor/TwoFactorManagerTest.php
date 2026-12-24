@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Pulsar\Tests\Unit\Auth\TwoFactor;
 
 use DateTimeImmutable;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Audit\AuditLoggerInterface;
@@ -31,6 +33,7 @@ use Pulsar\Security\Audit\AuditEvent;
 use Pulsar\Security\Audit\AuditOutcome;
 use Pulsar\Security\Crypto\MasterKey;
 use Pulsar\Security\Session\SessionInterface;
+use ReflectionMethod;
 
 use function random_bytes;
 use function sodium_bin2hex;
@@ -492,6 +495,36 @@ final class TwoFactorManagerTest extends TestCase
         $loaded = $store->loadSet('user-1');
         self::assertNotNull($loaded);
         self::assertSame($result->set->setId, $loaded->setId);
+    }
+
+    /**
+     * The set records the format its codes were generated in, not a constant.
+     */
+    #[Test]
+    public function aFourByteGeneratorRecordsTheLegacyAlgorithmVersion(): void
+    {
+        $manager = new TwoFactorManager(
+            generator: $this->generator,
+            verifier: $this->verifier,
+            recoveryCodeGenerator: new RecoveryCodeGenerator(bytesPerCode: 4),
+            recoveryCodeVerifier: $this->recoveryCodeVerifier,
+            rateLimiter: new \Pulsar\Auth\TwoFactor\AllowAllTwoFactorRateLimiter(),
+        );
+
+        self::assertSame(1, $manager->rotateRecoveryCodes('user-1')->set->algorithmVersion);
+    }
+
+    /**
+     * An empty identity id is refused whatever zend.assertions says; reflection passes
+     * what the declared type forbids, as untyped callers can.
+     */
+    #[Test]
+    public function anEmptyIdentityIsRefused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('non-blank identity id');
+
+        new ReflectionMethod($this->manager, 'rotateRecoveryCodes')->invoke($this->manager, '');
     }
 
     #[Test]
@@ -1000,5 +1033,89 @@ final class TwoFactorManagerTest extends TestCase
         // Replay should fail (replay guard is active)
         $result2 = $manager->confirmSetup('user-1', $secret, $code);
         self::assertFalse($result2->confirmed);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function blankIdentityEntryPoints(): iterable
+    {
+        foreach (['empty' => '', 'whitespace' => " \t", 'no-break space' => "\u{00A0}", 'zero-width space' => "\u{200B}"] as $label => $id) {
+            yield "confirmSetup, {$label}" => ['confirmSetup', $id];
+            yield "verifyCode, {$label}" => ['verifyCode', $id];
+            yield "verifyCodeWithSecret, {$label}" => ['verifyCodeWithSecret', $id];
+            yield "verifyRecoveryCode, {$label}" => ['verifyRecoveryCode', $id];
+            yield "rotateRecoveryCodes, {$label}" => ['rotateRecoveryCodes', $id];
+            yield "beginSetup, {$label}" => ['beginSetup', $id];
+        }
+    }
+
+    /**
+     * Every entry point refuses a blank identity; reflection passes what the declared
+     * types forbid, as untyped callers can.
+     */
+    #[Test]
+    #[DataProvider('blankIdentityEntryPoints')]
+    public function everyEntryPointRefusesABlankIdentity(string $method, string $identityId): void
+    {
+        $identity = $this->createStub(IdentityInterface::class);
+        $identity->method('id')->willReturn($identityId);
+        $identity->method('displayName')->willReturn('user@example.com');
+
+        $arguments = match ($method) {
+            'beginSetup' => [$identity],
+            'confirmSetup', 'verifyCodeWithSecret' => [$identityId, 'secret', '123456'],
+            'rotateRecoveryCodes' => [$identityId],
+            default => [$identityId, '123456'],
+        };
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('non-blank identity id');
+
+        new ReflectionMethod($this->manager, $method)->invokeArgs($this->manager, $arguments);
+    }
+
+    /**
+     * A display name the Key Uri label cannot carry does not stop enrolment while the id can be one.
+     */
+    #[Test]
+    public function aDisplayNameTheUriCannotCarryGivesWayToTheIdentityId(): void
+    {
+        $identity = $this->createStub(IdentityInterface::class);
+        $identity->method('id')->willReturn('user-42');
+        $identity->method('displayName')->willReturn('Dr. A: Cardiology');
+
+        self::assertStringContainsString(':user-42?', $this->manager->beginSetup($identity)['provisioning_uri']);
+    }
+
+    /**
+     * @return iterable<string, array{string, int, string}>
+     */
+    public static function unusableConstructorArguments(): iterable
+    {
+        yield 'issuer with a colon' => ['Pul:sar', 8, 'issuer'];
+        yield 'blank issuer' => [' ', 8, 'issuer'];
+        yield 'no recovery codes' => ['Pulsar', 0, 'recovery set'];
+        yield 'too many recovery codes' => ['Pulsar', 51, 'recovery set'];
+    }
+
+    /**
+     * A composition root that bypasses TwoFactorConfig meets the same bounds here.
+     */
+    #[Test]
+    #[DataProvider('unusableConstructorArguments')]
+    public function theConstructorRefusesWhatTheConfigurationRefuses(string $issuer, int $count, string $reason): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains($reason);
+
+        new TwoFactorManager(
+            generator: $this->generator,
+            verifier: $this->verifier,
+            recoveryCodeGenerator: $this->recoveryCodeGenerator,
+            recoveryCodeVerifier: $this->recoveryCodeVerifier,
+            issuer: $issuer,
+            recoveryCodeCount: $count,
+        );
     }
 }

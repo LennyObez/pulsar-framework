@@ -30,6 +30,11 @@ final readonly class RecoveryCodeGenerator
 {
     private Randomizer $randomizer;
 
+    /** A set holds at least one code; more than fifty is a list nobody keeps safely. */
+    public const int MIN_COUNT = 1;
+
+    public const int MAX_COUNT = 50;
+
     /** @var 4|8 */
     private int $bytesPerCode;
 
@@ -54,15 +59,43 @@ final readonly class RecoveryCodeGenerator
     }
 
     /**
+     * The recovery-set algorithm version the generated codes belong to: 1 for 32-bit, 2 for 64-bit.
+     *
+     * @return 1|2
+     */
+    public static function algorithmVersionFor(int $bytesPerCode): int
+    {
+        return $bytesPerCode === 4 ? 1 : 2;
+    }
+
+    /**
+     * @return 1|2
+     */
+    public function algorithmVersion(): int
+    {
+        return self::algorithmVersionFor($this->bytesPerCode);
+    }
+
+    /**
      * Generate a set of recovery codes.
      *
-     * @param int $count Number of codes to generate
+     * @param int $count Number of codes to generate, MIN_COUNT to MAX_COUNT
      * @return list<string> Recovery codes in XXXX-XXXX-XXXX-XXXX format
      *
+     * @throws InvalidArgumentException When the count is outside what a set may hold
      * @throws RandomException
      */
     public function generate(int $count = 8): array
     {
+        if ($count < self::MIN_COUNT || $count > self::MAX_COUNT) {
+            throw new InvalidArgumentException(sprintf(
+                'A recovery set holds %d to %d codes; %d was requested.',
+                self::MIN_COUNT,
+                self::MAX_COUNT,
+                $count,
+            ));
+        }
+
         $codes = [];
 
         for ($i = 0; $i < $count; $i++) {

@@ -4,22 +4,26 @@ declare(strict_types=1);
 
 namespace Pulsar\Auth\TwoFactor;
 
+use InvalidArgumentException;
 use Pulsar\Api\Api;
 use Random\Engine\Secure;
 use Random\RandomException;
 use Random\Randomizer;
 
-use function assert;
 use function chr;
 use function hash_hmac;
+use function in_array;
 use function intdiv;
+use function mb_check_encoding;
 use function ord;
 use function pack;
+use function preg_match;
 use function rawurlencode;
 use function sprintf;
 use function str_pad;
 use function strlen;
 use function strpos;
+use function strtolower;
 use function strtoupper;
 use function substr;
 use function unpack;
@@ -31,41 +35,80 @@ use function unpack;
 #[Api(since: '1.0.0')]
 final readonly class TotpGenerator
 {
+    /** The HMAC functions RFC 6238 names for TOTP. */
+    public const array ALGORITHMS = ['sha1', 'sha256', 'sha512'];
+
+    /** RFC 4226 §5.3 and the Key Uri Format define 6 to 8 digits; authenticator apps support no more. */
+    public const int MIN_DIGITS = 6;
+
+    public const int MAX_DIGITS = 8;
+
+    /** Seconds per step; RFC 6238 §5.2 recommends 30, and a longer step lengthens every code's life. */
+    public const int MIN_PERIOD = 15;
+
+    public const int MAX_PERIOD = 120;
+
+    /** Bytes per label part; a QR code carrying the URI holds a few hundred bytes in all. */
+    public const int MAX_LABEL_BYTES = 128;
+
     private Randomizer $randomizer;
 
+    /** @var int<6, 8> */
+    private int $codeDigits;
+
+    /** @var int<15, 120> */
+    private int $period;
+
+    /** @var 'sha1'|'sha256'|'sha512' */
+    private string $algorithm;
+
+    /**
+     * @throws InvalidArgumentException When a parameter is outside what RFC 6238 and this generator support
+     */
     public function __construct(
-        private int $codeDigits = 6,
-        private int $period = 30,
-        private string $algorithm = 'sha1',
+        int $codeDigits = 6,
+        int $period = 30,
+        string $algorithm = 'sha1',
         ?Randomizer $randomizer = null,
     ) {
-        assert($period > 0, 'TOTP period must be positive');
-        assert($codeDigits >= 6 && $codeDigits <= 10, 'TOTP digits must be between 6 and 10');
+        // Checked whatever zend.assertions says.
+        if ($codeDigits < self::MIN_DIGITS || $codeDigits > self::MAX_DIGITS) {
+            throw new InvalidArgumentException(sprintf('A TOTP code has 6 to 8 digits; %d was given.', $codeDigits));
+        }
 
+        if ($period < self::MIN_PERIOD || $period > self::MAX_PERIOD) {
+            throw new InvalidArgumentException(sprintf('A TOTP period is 15 to 120 seconds; %d was given.', $period));
+        }
+
+        $normalised = strtolower($algorithm);
+
+        if (!in_array($normalised, self::ALGORITHMS, true)) {
+            throw new InvalidArgumentException('A TOTP algorithm is sha1, sha256 or sha512.');
+        }
+
+        $this->codeDigits = $codeDigits;
+        $this->period = $period;
+        $this->algorithm = $normalised;
         $this->randomizer = $randomizer ?? new Randomizer(new Secure());
     }
 
     /**
      * Get the TOTP period in seconds.
      *
-     * @return positive-int
+     * @return int<15, 120>
      */
     public function period(): int
     {
-        assert($this->period > 0);
-
         return $this->period;
     }
 
     /**
      * Get the number of digits in generated codes.
      *
-     * @return int<6, 10>
+     * @return int<6, 8>
      */
     public function digits(): int
     {
-        assert($this->codeDigits >= 6 && $this->codeDigits <= 10);
-
         return $this->codeDigits;
     }
 
@@ -105,9 +148,14 @@ final readonly class TotpGenerator
 
     /**
      * Generate a provisioning URI for QR code scanning.
+     *
+     * @throws InvalidArgumentException When the issuer or account name cannot be a Key Uri label part
      */
     public function provisioningUri(string $secret, string $accountName, string $issuer): string
     {
+        self::requireLabelPart('issuer', $issuer);
+        self::requireLabelPart('account name', $accountName);
+
         $base32Secret = $this->encodeSecretBase32($secret);
 
         return sprintf(
@@ -120,6 +168,31 @@ final readonly class TotpGenerator
             $this->codeDigits,
             $this->period,
         );
+    }
+
+    /**
+     * Whether a string can be a Key Uri label part (issuer or account name): assigned,
+     * visible UTF-8 of at most MAX_LABEL_BYTES, with no colon, colon lookalike, control,
+     * format or unassigned character, and not made of combining marks alone.
+     */
+    public static function isLabelPart(string $value): bool
+    {
+        return $value !== ''
+            && strlen($value) <= self::MAX_LABEL_BYTES
+            && mb_check_encoding($value, 'UTF-8')
+            && preg_match('/[\p{Cc}\p{Cf}\p{Cn}\p{Co}\p{Cs}:\x{02D0}\x{02F8}\x{0589}\x{05C3}\x{0703}\x{0704}\x{1361}\x{1365}\x{16EC}\x{1803}\x{1809}\x{205A}\x{2236}\x{2982}\x{A4FD}\x{A789}\x{FE13}\x{FE30}\x{FE55}\x{FF1A}]/u', $value) !== 1
+            && preg_match('/^[\s\p{Z}\p{Mn}\p{Me}\x{115F}\x{1160}\x{2800}\x{3164}\x{FFA0}]*$/u', $value) !== 1;
+    }
+
+    private static function requireLabelPart(string $name, string $value): void
+    {
+        if (!self::isLabelPart($value)) {
+            throw new InvalidArgumentException(sprintf(
+                'A TOTP %s is visible UTF-8 of at most %d bytes, without a colon or an invisible character.',
+                $name,
+                self::MAX_LABEL_BYTES,
+            ));
+        }
     }
 
     /**

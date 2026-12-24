@@ -196,4 +196,18 @@ final class RecoveryCodeGeneratorTest extends TestCase
         self::assertTrue($set->isUsed(0));
         self::assertFalse($set->isUsed(1));
     }
+
+    /**
+     * A set of no codes leaves the user believing they hold a fallback they do not.
+     */
+    #[Test]
+    #[TestWith([0])]
+    #[TestWith([51])]
+    public function aCountOutsideWhatASetMayHoldIsRefused(int $count): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('1 to 50 codes');
+
+        new RecoveryCodeGenerator()->generate($count);
+    }
 }

@@ -907,22 +907,28 @@ Use a shared session backend (Redis, database) so that session-based state (step
 
 ### Configuration reference
 
-#### Two-factor authentication (`config/security.php` -> `two_factor`)
+#### Two-factor authentication (`config/security.php` -> `auth.two_factor`)
 
-| Key                            | Type     | Default    | Description                             |
-| ------------------------------ | -------- | ---------- | --------------------------------------- |
-| `enabled`                      | `bool`   | `false`    | Enable 2FA subsystem                    |
-| `issuer`                       | `string` | `'Pulsar'` | TOTP provisioning URI issuer            |
-| `codeDigits`                   | `int`    | `6`        | TOTP code length (6-10)                 |
-| `codePeriod`                   | `int`    | `30`       | TOTP time step in seconds               |
-| `verificationWindow`           | `int`    | `1`        | Number of adjacent time steps to accept |
-| `recoveryCodeCount`            | `int`    | `8`        | Number of recovery codes generated      |
-| `recoveryCodeBytes`            | `int`    | `8`        | Bytes per recovery code (8 = 64-bit)    |
-| `stepUpTimeoutMinutes`         | `int`    | `15`       | Step-up authentication timeout          |
-| `recoveryCodeAlgorithmVersion` | `int`    | `2`        | Recovery code format version            |
-| `allowInMemory`                | `bool`   | `false`    | Suppress in-memory store warnings       |
+| Key                               | Type     | Default    | Accepted                       | Description                             |
+| --------------------------------- | -------- | ---------- | ------------------------------ | --------------------------------------- |
+| `enabled`                         | `bool`   | `false`    | see below                      | Enable 2FA subsystem                    |
+| `issuer`                          | `string` | `'Pulsar'` | visible, ≤ 128 bytes, no colon | TOTP provisioning URI issuer            |
+| `code_digits`                     | `int`    | `6`        | 6 to 8                         | TOTP code length                        |
+| `code_period`                     | `int`    | `30`       | 15 to 120                      | TOTP time step in seconds               |
+| `verification_window`             | `int`    | `1`        | 0 to 2                         | Number of adjacent time steps to accept |
+| `recovery_code_count`             | `int`    | `8`        | 1 to 50                        | Number of recovery codes generated      |
+| `recovery_code_bytes`             | `int`    | `8`        | 4 or 8                         | Bytes per recovery code (8 = 64-bit)    |
+| `step_up_timeout_minutes`         | `int`    | `15`       | 1 to 60                        | Step-up authentication timeout          |
+| `recovery_code_algorithm_version` | `int`    | derived    | 1 with 4 bytes, 2 with 8       | Optional; follows `recovery_code_bytes` |
+| `allow_in_memory`                 | `bool`   | `false`    | see below                      | Suppress in-memory store warnings       |
 
-#### Social SSO (`extensions/social-sso/config/social-sso.php`)
+Integers may be written as strings of digits, as `env()` returns them. Flags accept a
+boolean, `0`/`1`, or `true`/`false`, `yes`/`no`, `on`/`off` in any case. A key left out
+takes its default; a value present but unreadable or outside the accepted range, an empty
+string included, stops the boot with a `ConfigException` naming
+`security.auth.two_factor.<key>`.
+
+#### Social SSO (`extensions/auth/config/auth.php` -> `social`)
 
 | Key               | Type      | Default | Description                         |
 | ----------------- | --------- | ------- | ----------------------------------- |

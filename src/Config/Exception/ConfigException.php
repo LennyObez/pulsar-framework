@@ -29,7 +29,7 @@ final class ConfigException extends RuntimeException
     }
 
     /**
-     * Config file did not return an array.
+     * A configuration value outside what its consumer accepts, named by its dotted path.
      */
     #[NoDiscard]
     public static function invalidValue(string $path, string $reason): self

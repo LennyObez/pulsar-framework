@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Auth\TwoFactor;
 
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Auth\TwoFactor\InMemoryTotpReplayGuard;
 use Pulsar\Auth\TwoFactor\TotpGenerator;
@@ -216,5 +218,29 @@ final class TotpVerifierTest extends TestCase
         $sameStepCode1 = $generator60->computeCode($secret, $alignedTimestamp);
         $sameStepCode2 = $generator60->computeCode($secret, $alignedTimestamp + 29);
         self::assertSame($sameStepCode1, $sameStepCode2, 'Same 60s time step should produce same code');
+    }
+
+    /**
+     * A negative window refuses every code; a wide one widens what a guess can hit.
+     */
+    #[Test]
+    #[TestWith([-1])]
+    #[TestWith([3])]
+    public function aWindowOutsideZeroToTwoIsRefused(int $window): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('0 to 2 steps');
+
+        new TotpVerifier(new TotpGenerator(), window: $window);
+    }
+
+    #[Test]
+    public function aZeroWindowAcceptsOnlyTheCurrentStep(): void
+    {
+        $verifier = new TotpVerifier($this->generator, window: 0);
+        $secret = $this->generator->generateSecret();
+
+        self::assertNotNull($verifier->verify($secret, $this->generator->computeCode($secret, 1000000), 1000000));
+        self::assertNull($verifier->verify($secret, $this->generator->computeCode($secret, 1000030), 1000000));
     }
 }

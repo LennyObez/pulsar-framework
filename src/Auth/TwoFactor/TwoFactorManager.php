@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Auth\TwoFactor;
 
+use InvalidArgumentException;
 use Override;
 use Pulsar\Audit\AuditLoggerInterface;
 use Pulsar\Auth\Identity\IdentityInterface;
@@ -13,9 +14,10 @@ use Pulsar\Security\Session\SessionInterface;
 use Random\RandomException;
 use SensitiveParameter;
 
-use function assert;
 use function bin2hex;
+use function preg_match;
 use function random_bytes;
+use function sprintf;
 
 /**
  * Orchestrates TOTP and recovery code operations for two-factor authentication.
@@ -48,7 +50,24 @@ final readonly class TwoFactorManager implements TwoFactorManagerInterface
         private ?SessionInterface $session = null,
         private ?TwoFactorRateLimiterInterface $rateLimiter = null,
         private ?AuthEventCollectorInterface $eventCollector = null,
-    ) {}
+    ) {
+        // The same bounds as TwoFactorConfig, for a composition root that bypasses it.
+        if (!TotpGenerator::isLabelPart($issuer)) {
+            throw new InvalidArgumentException(sprintf(
+                'A two-factor issuer is visible UTF-8 of at most %d bytes, without a colon or an invisible character.',
+                TotpGenerator::MAX_LABEL_BYTES,
+            ));
+        }
+
+        if ($recoveryCodeCount < RecoveryCodeGenerator::MIN_COUNT || $recoveryCodeCount > RecoveryCodeGenerator::MAX_COUNT) {
+            throw new InvalidArgumentException(sprintf(
+                'A recovery set holds %d to %d codes; %d was given.',
+                RecoveryCodeGenerator::MIN_COUNT,
+                RecoveryCodeGenerator::MAX_COUNT,
+                $recoveryCodeCount,
+            ));
+        }
+    }
 
     /**
      * @throws RandomException
@@ -56,9 +75,13 @@ final readonly class TwoFactorManager implements TwoFactorManagerInterface
     #[Override]
     public function beginSetup(IdentityInterface $identity): array
     {
+        self::requireIdentity($identity->id());
+
         $secret = $this->generator->generateSecret();
         $base32 = $this->generator->encodeSecretBase32($secret);
-        $uri = $this->generator->provisioningUri($secret, $identity->displayName(), $this->issuer);
+        // A display name the Key Uri label cannot carry gives way to the id, which must be a label itself.
+        $accountName = TotpGenerator::isLabelPart($identity->displayName()) ? $identity->displayName() : $identity->id();
+        $uri = $this->generator->provisioningUri($secret, $accountName, $this->issuer);
         $recoveryCodes = $this->recoveryCodeGenerator->generate($this->recoveryCodeCount);
 
         $this->emitAudit(
@@ -84,7 +107,7 @@ final readonly class TwoFactorManager implements TwoFactorManagerInterface
         #[SensitiveParameter]
         string $code,
     ): Confirm2faSetupResult {
-        assert($identityId !== '', 'identityId must not be empty');
+        self::requireIdentity($identityId);
 
         if ($this->rateLimiter !== null && !$this->rateLimiter->attempt($identityId, TwoFactorPurpose::Setup)) {
             $this->emitAudit(
@@ -137,7 +160,7 @@ final readonly class TwoFactorManager implements TwoFactorManagerInterface
         string $code,
         TwoFactorPurpose $purpose = TwoFactorPurpose::Login,
     ): Verify2faResult {
-        assert($identityId !== '', 'identityId must not be empty');
+        self::requireIdentity($identityId);
 
         // Fail-closed. A missing rate limiter must DENY the attempt,
         // not allow unlimited tries. Production deployments wire a real limiter
@@ -181,7 +204,7 @@ final readonly class TwoFactorManager implements TwoFactorManagerInterface
         string $code,
         TwoFactorPurpose $purpose = TwoFactorPurpose::Login,
     ): Verify2faResult {
-        assert($identityId !== '', 'identityId must not be empty');
+        self::requireIdentity($identityId);
 
         // See verifyCode() — a missing rate limiter denies, fail-closed.
         if ($this->rateLimiter === null || !$this->rateLimiter->attempt($identityId, $purpose)) {
@@ -209,6 +232,8 @@ final readonly class TwoFactorManager implements TwoFactorManagerInterface
         string $code,
         array $validCodes = [],
     ): int {
+        self::requireIdentity($identityId);
+
         // Store-backed mode: use hasher + store for atomic consume
         if ($this->recoveryCodeHasher !== null && $this->recoveryCodeStore !== null) {
             $hash = $this->recoveryCodeHasher->hash($code);
@@ -277,7 +302,7 @@ final readonly class TwoFactorManager implements TwoFactorManagerInterface
      */
     public function rotateRecoveryCodes(string $identityId): RecoveryCodeRotationResult
     {
-        assert($identityId !== '', 'identityId must not be empty');
+        self::requireIdentity($identityId);
 
         $plaintextCodes = $this->recoveryCodeGenerator->generate($this->recoveryCodeCount);
         $codeHashes = $this->recoveryCodeHasher !== null
@@ -288,7 +313,7 @@ final readonly class TwoFactorManager implements TwoFactorManagerInterface
             setId: bin2hex(random_bytes(16)),
             codeHashes: $codeHashes,
             usedIndices: [],
-            algorithmVersion: 2,
+            algorithmVersion: $this->recoveryCodeGenerator->algorithmVersion(),
             createdAt: time(),
         );
 
@@ -341,6 +366,19 @@ final readonly class TwoFactorManager implements TwoFactorManagerInterface
         );
 
         return Verify2faResult::success($purpose, $timeStep);
+    }
+
+    /**
+     * A secret, a code or a recovery set keyed by a blank identity belongs to nobody.
+     *
+     * @throws InvalidArgumentException
+     */
+    private static function requireIdentity(string $identityId): void
+    {
+        // Unicode blanks too: a no-break or zero-width space is a key nobody can read.
+        if (preg_match('/^[\s\p{Z}\p{Cf}]*$/u', $identityId) === 1) {
+            throw new InvalidArgumentException('A two-factor operation needs a non-blank identity id.');
+        }
     }
 
     /**

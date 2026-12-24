@@ -370,10 +370,40 @@ because they affect `#[Api]` types.
 
 ### `RecoveryCodeGenerator` accepts 4 or 8 bytes only
 
-`bytesPerCode` — and `auth.two_factor.recovery_code_bytes`, which feeds it — must be `8`
-(`XXXX-XXXX-XXXX-XXXX`, the default) or `4` (`XXXX-XXXX`). Any other value throws
-`InvalidArgumentException` when 2FA is wired at boot. A deployment configured with
-another value sets `8`, the default.
+`bytesPerCode` must be `8` (`XXXX-XXXX-XXXX-XXXX`, the default) or `4` (`XXXX-XXXX`).
+Any other value throws `InvalidArgumentException`. A deployment configured with another
+value sets `8`, the default.
+
+### `TwoFactorConfig` refuses unreadable and out-of-range values
+
+`auth.two_factor` is checked when the configuration loads, by the constructor and
+`fromArray()` alike, and the boot stops with a `ConfigException` naming
+`security.auth.two_factor.<key>`. The accepted values are listed in
+[the configuration reference](authentication.md#two-factor-authentication-configsecurityphp---authtwo_factor).
+Check the following before upgrading:
+
+- A flag given as a string is read as a word: `'false'`, `'no'`, `'off'` and `'0'` are
+  false. Any other string is refused, the empty string included: a variable set but
+  empty, `FLAG=` read by `env('FLAG')`, stops the boot.
+- A non-numeric integer, a decimal (`6.5`) and a non-string issuer are refused.
+- The ranges are bounded: 6 to 8 digits (RFC 4226), a 15 to 120 second period, a
+  window of 0 to 2 steps, 1 to 50 recovery codes, a 1 to 60 minute step-up.
+- An issuer is visible UTF-8 of at most 128 bytes, without a colon, a colon lookalike
+  or an invisible character. `TwoFactorManager` refuses at construction an issuer or a
+  recovery-code count outside these ranges, `RecoveryCodeGenerator::generate()` a count
+  outside 1 to 50, and `StepUpMiddleware` a timeout outside 1 to 60 minutes, so a
+  composition root that bypasses `TwoFactorConfig` meets the same checks.
+- `recovery_code_algorithm_version` can be removed: it follows `recovery_code_bytes`
+  (1 for 4 bytes, 2 for 8), and a value naming the other format is refused. Each
+  recovery set records the format its generator issued.
+- `TotpGenerator` refuses digits, a period or an algorithm outside those ranges, and
+  accepts the algorithm in any case. `TotpVerifier` refuses a window outside 0 to 2.
+  `TotpGenerator::provisioningUri()` refuses an issuer or account name it cannot carry,
+  and `TwoFactorManager` refuses a blank identity id on every entry point. Enrolment names
+  the account by its display name, or by its id when the name cannot be carried: an id
+  with a colon, such as `tenant:42`, then needs a display name that can. The CMS names the
+  account by the `account_name` of the request, or by the user's id: there, such an id needs
+  an `account_name`.
 
 ### `RetentionPolicy::fromArray()` refuses malformed entries (was: silently defaulted)
 
