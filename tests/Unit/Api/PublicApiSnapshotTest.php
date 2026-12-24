@@ -12,7 +12,11 @@ use Pulsar\Api\Internal;
 use Pulsar\Tooling\Api\ApiSnapshotBuilder;
 use ReflectionClass;
 
+use function array_slice;
+use function count;
 use function dirname;
+use function implode;
+use function sprintf;
 
 /**
  * Verifies the committed API snapshot matches the current codebase.
@@ -34,12 +38,27 @@ final class PublicApiSnapshotTest extends TestCase
             dirname(__DIR__, 3) . '/extensions',
         )->build();
 
-        self::assertSame(
-            $committed,
-            $current,
-            "Public API snapshot is stale. Regenerate with: composer api:snapshot\n"
-            . 'Then review the diff and commit the updated snapshot.',
-        );
+        if ($committed === $current) {
+            $this->addToAssertionCount(1);
+
+            return;
+        }
+
+        // A key list, not an array diff: the full diff runs to hundreds of
+        // thousands of lines and takes longer to render than to build.
+        $report = '';
+
+        $difference = ApiSnapshotBuilder::difference($committed, $current);
+
+        foreach ($difference as $kind => $keys) {
+            $report .= sprintf("\n%s (%d):%s", $kind, count($keys), $keys === [] ? '' : "\n  " . implode("\n  ", array_slice($keys, 0, 50)));
+        }
+
+        if ($difference === ['added' => [], 'removed' => [], 'changed' => []]) {
+            $report .= "\nThe same entries, in another order or with duplicates.";
+        }
+
+        self::fail("Public API snapshot is stale.{$report}\n\nRegenerate with composer api:snapshot, then review and commit the diff.");
     }
 
     #[Test]

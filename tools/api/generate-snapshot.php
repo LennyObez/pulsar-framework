@@ -3,20 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Public API Snapshot Generator
- *
- * Scans every source tree the composer package ships — src/ and extensions/ —
- * for types annotated with #[Api] or #[Internal] and produces a deterministic
- * JSON snapshot at tools/api/public-api.snapshot.json.
- *
- * extensions/ was outside the scan, which left 1,306 #[Api]-marked types
- * shipping in the same package with no snapshot entry and therefore no BC gate.
- * The line between watched and unwatched is not which directory a type sits in;
- * it is whether the package ships it and marks it stable.
- *
- * The scan itself lives in {@see \Pulsar\Tooling\Api\ApiSnapshotBuilder} so this
- * script and the test that re-verifies the committed file cannot drift apart.
- *
+ * Writes tools/api/public-api.snapshot.json: every type of src/ and extensions/ marked #[Api] or
+ * #[Internal], tests/ directories left out. {@see \Pulsar\Tooling\Api\ApiSnapshotBuilder} holds the scan.
  * Usage: php tools/api/generate-snapshot.php
  */
 

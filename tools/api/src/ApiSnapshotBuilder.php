@@ -7,6 +7,7 @@ namespace Pulsar\Tooling\Api;
 use Pulsar\Api\Api;
 use Pulsar\Api\Internal;
 use Pulsar\Support\ReflectionTypeName;
+use RecursiveCallbackFilterIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
@@ -14,6 +15,10 @@ use ReflectionClassConstant;
 use ReflectionMethod;
 use SplFileInfo;
 
+use function array_diff;
+use function array_diff_key;
+use function array_intersect_key;
+use function array_keys;
 use function array_values;
 use function class_exists;
 use function count;
@@ -25,20 +30,8 @@ use function preg_match;
 use function trait_exists;
 
 /**
- * Builds the public API snapshot: the single source of truth for the BC gate.
- *
- * Two callers need the exact same result, and they must not be able to drift:
- *
- *   - `tools/api/generate-snapshot.php` writes the committed snapshot.
- *   - `Pulsar\Tests\Unit\Api\PublicApiSnapshotTest` rebuilds it independently and
- *     asserts the committed file still matches the codebase.
- *
- * Those two used to hold byte-identical copies of this logic, kept in sync by a
- * comment asking the next reader to mirror any change. That is not a guarantee:
- * a change applied to the generator alone makes the test regenerate the *old*
- * shape and compare it against the *new* file, which fails for a reason that has
- * nothing to do with the API. A change applied to the test alone is worse — the
- * gate silently stops measuring what the generator records.
+ * Builds the public API snapshot, the single source of truth of the BC gate. The generator and
+ * `PublicApiSnapshotTest` both use this class, so they cannot measure different things.
  */
 final readonly class ApiSnapshotBuilder
 {
@@ -46,12 +39,8 @@ final readonly class ApiSnapshotBuilder
     private array $sourceDirectories;
 
     /**
-     * One root per shipped source tree.
-     *
-     * `src/` alone left 1,306 `#[Api]`-marked classes under `extensions/`
-     * outside the gate. They ship inside the same composer package and carry the
-     * same attribute, so a consumer typing against them holds the same promise;
-     * anything shipped, marked stable, and unwatched is a promise with no guard.
+     * One root per shipped source tree: every `#[Api]` type the package ships is
+     * a promise the gate must watch, wherever it sits.
      */
     public function __construct(string ...$sourceDirectories)
     {
@@ -143,47 +132,9 @@ final readonly class ApiSnapshotBuilder
     }
 
     /**
-     * The full set of public methods callable on this type, inherited included.
-     *
-     * Recording only self-declared methods left 787 public methods across 64
-     * `#[Api]` types outside the gate, and missed two real break shapes:
-     *
-     *   - A child drops its `extends`/`implements`. Every method it used to offer
-     *     through that parent vanishes from its surface. Consumers typed against
-     *     the child break; the parent's own entry is untouched, so a
-     *     declaration-scoped snapshot shows nothing.
-     *   - The parent is not itself `#[Api]` — a vendor interface such as PSR-20's
-     *     `ClockInterface`, or an unannotated internal base. Then the inherited
-     *     methods appear *nowhere* in the snapshot, and neither their removal nor
-     *     a signature change is ever noticed.
-     *
-     * Methods declared by PHP's own classes are skipped: the engine freezes them,
-     * so `Exception::getMessage()` and friends cannot break and would only add
-     * hundreds of unreadable entries. Everything else is recorded — a userland
-     * parent's signature can change with a refactor, and a vendor parent's can
-     * change with a composer constraint.
-     *
-     * Vendor parents are deliberately in scope even when they dominate the count
-     * — `Pulsar\Testing\TestCase` contributes 279 entries inherited from PHPUnit.
-     * The line is not volume, it is authorship: whether a consumer keeps those
-     * methods depends on a Pulsar decision (keeping the `extends`) and on a Pulsar
-     * constraint (the version range in composer.json), so a change on either side
-     * is a Pulsar-caused break and belongs in a Pulsar snapshot diff. Carving out
-     * the large parents would only hide the breaks that affect the most people —
-     * `MiddlewareInterface::process()` reached the gate through exactly this rule,
-     * after being absent from it entirely.
-     *
-     * `inherited_from` names the declaring type so a snapshot diff points straight
-     * at the source of a change instead of at the dozens of types feeling it.
-     *
-     * A trait widens the filter to protected, and has to. "Callable on this
-     * type" does not describe a trait: its members are copied into the consuming
-     * class, where a protected one is reachable from every method that class
-     * writes. All five `#[Api]`-marked traits here expose protected members and
-     * nothing else, so a public-only filter records an empty surface for each —
-     * an entry present in the snapshot, watching nothing, which is worse than a
-     * visible absence because it reads as coverage. Private members stay out:
-     * copied too, but not a contract by any convention.
+     * Every public method callable on this type, inherited ones included, vendor parents too: a consumer
+     * keeps them through a Pulsar `extends`. Methods of PHP's own classes are skipped. A trait's protected
+     * members count, since they are copied into the class that uses it.
      *
      * @param ReflectionClass<object> $ref
      * @return array<string, array{params: list<string>, return: string|null, static: bool, inherited_from?: string}>
@@ -259,13 +210,8 @@ final readonly class ApiSnapshotBuilder
     /**
      * Discover every class/interface/enum/trait FQCN under the source roots.
      *
-     * Traits are in scope, and were not. The declaration pattern listed
-     * class/interface/enum only, so five `#[Api]`-marked traits — the testing
-     * concerns and the database helpers an application `use`s directly — were
-     * structurally invisible to the snapshot: not merely absent, but incapable
-     * of appearing however they were annotated. A trait's public methods land in
-     * every consuming class, so renaming one breaks callers exactly as a removed
-     * interface method does.
+     * Traits are in scope: renaming a trait method breaks every consuming class
+     * exactly as a removed interface method does.
      *
      * @return list<class-string>
      */
@@ -279,25 +225,10 @@ final readonly class ApiSnapshotBuilder
             }
 
             foreach ($this->phpFilesUnder($directory) as $file) {
-                $content = file_get_contents($file->getPathname());
+                $class = $this->declaredType($file->getPathname());
 
-                if ($content === false) {
-                    continue;
-                }
-
-                if (preg_match('/namespace\s+([^;]+);/', $content, $nsMatch) !== 1) {
-                    continue;
-                }
-
-                if (preg_match('/^(?:(?:final|readonly|abstract)\s+)*(?:class|interface|enum|trait)\s+(\w+)/m', $content, $classMatch) !== 1) {
-                    continue;
-                }
-
-                $fqcn = $nsMatch[1] . '\\' . $classMatch[1];
-
-                if (self::typeExists($fqcn)) {
-                    /** @var class-string $fqcn */
-                    $classes[] = $fqcn;
+                if ($class !== null) {
+                    $classes[] = $class;
                 }
             }
         }
@@ -306,16 +237,45 @@ final readonly class ApiSnapshotBuilder
     }
 
     /**
-     * Every `.php` file beneath a root, as SplFileInfo.
+     * The type a file declares, or null when it declares none that reflection can open.
      *
-     * Narrowed with instanceof rather than an inline @var: the iterator is typed
-     * as yielding mixed, and asserting a type is not checking it.
+     * @return class-string|null
+     */
+    private function declaredType(string $path): ?string
+    {
+        $content = file_get_contents($path);
+
+        if ($content === false) {
+            return null;
+        }
+
+        if (preg_match('/namespace\s+([^;]+);/', $content, $nsMatch) !== 1) {
+            return null;
+        }
+
+        if (preg_match('/^(?:(?:final|readonly|abstract)\s+)*(?:class|interface|enum|trait)\s+(\w+)/m', $content, $classMatch) !== 1) {
+            return null;
+        }
+
+        $fqcn = $nsMatch[1] . '\\' . $classMatch[1];
+
+        return self::typeExists($fqcn) ? $fqcn : null;
+    }
+
+    /**
+     * Every `.php` file beneath a root, outside any `tests` directory.
+     *
+     * Discovery autoloads each class it names, and a test class is never shipped
+     * surface: an extension's `tests/` tree is skipped, not descended into.
      *
      * @return iterable<SplFileInfo>
      */
     private function phpFilesUnder(string $directory): iterable
     {
-        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory));
+        $iterator = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+            new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS),
+            static fn(SplFileInfo $entry): bool => !($entry->isDir() && $entry->getFilename() === 'tests'),
+        ));
 
         foreach ($iterator as $file) {
             if ($file instanceof SplFileInfo && $file->getExtension() === 'php') {
@@ -327,10 +287,8 @@ final readonly class ApiSnapshotBuilder
     /**
      * Whether the name resolves to a userland type reflection can open.
      *
-     * `class_exists()` answers false for a trait, which is the single line that
-     * would have kept traits out of the snapshot even once the declaration
-     * pattern matched them. Shared with the test that re-verifies the committed
-     * file so the two cannot disagree about what a snapshot entry may be.
+     * `class_exists()` alone answers false for a trait. Shared with the test that
+     * re-verifies the committed file so the two agree on what an entry may be.
      *
      * @phpstan-assert-if-true class-string $name
      * @psalm-assert-if-true class-string $name
@@ -338,6 +296,40 @@ final readonly class ApiSnapshotBuilder
     public static function typeExists(string $name): bool
     {
         return class_exists($name) || interface_exists($name) || enum_exists($name) || trait_exists($name);
+    }
+
+    /**
+     * What separates two snapshots, by key.
+     *
+     * API classes compare by name, and one present in both with a different entry
+     * is changed; internal classes compare by name, prefixed `internal:`.
+     *
+     * @param array{api_classes: array<string, mixed>, internal_classes: list<string>} $committed
+     * @param array{api_classes: array<string, mixed>, internal_classes: list<string>} $current
+     *
+     * @return array{added: list<string>, removed: list<string>, changed: list<string>}
+     */
+    public static function difference(array $committed, array $current): array
+    {
+        $added = array_keys(array_diff_key($current['api_classes'], $committed['api_classes']));
+        $removed = array_keys(array_diff_key($committed['api_classes'], $current['api_classes']));
+        $changed = [];
+
+        foreach (array_intersect_key($current['api_classes'], $committed['api_classes']) as $class => $entry) {
+            if ($entry !== $committed['api_classes'][$class]) {
+                $changed[] = $class;
+            }
+        }
+
+        foreach (array_diff($current['internal_classes'], $committed['internal_classes']) as $class) {
+            $added[] = 'internal:' . $class;
+        }
+
+        foreach (array_diff($committed['internal_classes'], $current['internal_classes']) as $class) {
+            $removed[] = 'internal:' . $class;
+        }
+
+        return ['added' => $added, 'removed' => $removed, 'changed' => $changed];
     }
 
     /**
