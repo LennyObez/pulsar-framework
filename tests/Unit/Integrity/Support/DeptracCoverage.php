@@ -4,49 +4,78 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Integrity\Support;
 
-use function file_get_contents;
-use function glob;
-use function preg_match;
-use function str_contains;
+use Pulsar\Extensibility\ExtensionLoader;
+use RuntimeException;
+use Symfony\Component\Yaml\Yaml;
+
+use function array_keys;
+use function is_array;
+use function is_dir;
+use function is_string;
+use function ksort;
 use function str_replace;
-use function ucwords;
+use function str_starts_with;
 
 use const DIRECTORY_SEPARATOR;
-use const GLOB_ONLYDIR;
 
 /**
- * The rule behind ArchitectureRulesTest::deptrac_config_covers_all_extensions, pointed at
- * a tree rather than at this one.
- *
- * An extension missing from tools/php/deptrac.yaml is not reported by Deptrac as
- * unanalysed — it is simply not analysed, and `deptrac analyse` is green over it. So the
- * structural boundary gate can pass while an entire extension sits outside it, and the
- * only thing standing between that and a merge is this rule. A rule in that position that
- * has never been watched refusing is the finding this work exists to close, one level up.
+ * Which extensions, among the manifests the runtime discovers, tools/php/deptrac.yaml leaves out: Deptrac
+ * does not analyse such an extension and does not say so. One is covered when a layer collector's
+ * pattern starts with its declared namespace; a mention in a comment does not count.
  */
 final readonly class DeptracCoverage
 {
     public function __construct(private string $root) {}
 
     /**
-     * Extensions whose namespace the Deptrac configuration never names.
+     * Every extension namespace prefix the manifests under extensions/ declare.
      *
-     * @return list<string>
+     * @return array<string, string> namespace prefix (trailing `\`) => extension name
+     */
+    public function extensionNamespaces(): array
+    {
+        $directory = $this->root . DIRECTORY_SEPARATOR . 'extensions';
+
+        if (!is_dir($directory)) {
+            return [];
+        }
+
+        $namespaces = [];
+
+        foreach (new ExtensionLoader()->discover([$directory]) as $manifest) {
+            foreach (array_keys($manifest->autoloadMap()) as $prefix) {
+                $namespaces[$prefix] = $manifest->name;
+            }
+        }
+
+        ksort($namespaces);
+
+        return $namespaces;
+    }
+
+    /**
+     * Extensions whose namespace no Deptrac layer collects.
+     *
+     * @return list<string> extension names
      */
     public function uncoveredExtensions(string $configPath): array
     {
-        $config = (string) file_get_contents($configPath);
+        $patterns = self::collectorPatterns($configPath);
         $uncovered = [];
 
-        foreach ($this->extensionDirectories() as $directory) {
-            if (preg_match('/extensions[\\\\\/]([^\\\\\/]+)[\\\\\/]src$/', $directory, $matches) !== 1) {
-                continue;
+        foreach ($this->extensionNamespaces() as $prefix => $name) {
+            $expected = '^' . str_replace('\\', '\\\\', $prefix);
+            $covered = false;
+
+            foreach ($patterns as $pattern) {
+                if (str_starts_with($pattern, $expected)) {
+                    $covered = true;
+
+                    break;
+                }
             }
 
-            $name = $matches[1];
-            $namespace = 'Pulsar\\\\Extension\\\\' . self::namespaceSegmentFor($name);
-
-            if (!str_contains($config, $namespace)) {
+            if (!$covered) {
                 $uncovered[] = $name;
             }
         }
@@ -55,28 +84,57 @@ final readonly class DeptracCoverage
     }
 
     /**
+     * The `value` of every collector of every layer.
+     *
      * @return list<string>
      */
-    public function extensionDirectories(): array
+    private static function collectorPatterns(string $configPath): array
     {
-        return glob(
-            $this->root . DIRECTORY_SEPARATOR . 'extensions' . DIRECTORY_SEPARATOR . '*' . DIRECTORY_SEPARATOR . 'src',
-            GLOB_ONLYDIR,
-        ) ?: [];
+        /** @var mixed $config */
+        $config = Yaml::parseFile($configPath);
+        $layers = is_array($config) && is_array($config['deptrac'] ?? null) ? $config['deptrac']['layers'] ?? null : null;
+
+        if (!is_array($layers)) {
+            throw new RuntimeException($configPath . ' declares no deptrac.layers');
+        }
+
+        $patterns = [];
+
+        foreach ($layers as $layer) {
+            $patterns = [...$patterns, ...self::positivePatterns(is_array($layer) ? $layer['collectors'] ?? [] : [])];
+        }
+
+        return $patterns;
     }
 
     /**
-     * Directory name to namespace segment: social-sso -> SocialSso, oauth2 -> OAuth2.
+     * Patterns a list of collectors selects by, descending into a bool collector's
+     * `must` and `any_of` branches; `must_not` excludes and never counts as coverage.
+     *
+     * @return list<string>
      */
-    public static function namespaceSegmentFor(string $extensionName): string
+    private static function positivePatterns(mixed $collectors): array
     {
-        $segment = str_replace(' ', '', ucwords(str_replace('-', ' ', $extensionName)));
+        $patterns = [];
 
-        return match ($segment) {
-            'Oauth2' => 'OAuth2',
-            'Opentelemetry' => 'OpenTelemetry',
-            'Webauthn' => 'WebAuthn',
-            default => $segment,
-        };
+        foreach (is_array($collectors) ? $collectors : [] as $collector) {
+            if (!is_array($collector)) {
+                continue;
+            }
+
+            $value = $collector['value'] ?? null;
+
+            if (is_string($value)) {
+                $patterns[] = $value;
+            }
+
+            $patterns = [
+                ...$patterns,
+                ...self::positivePatterns($collector['must'] ?? []),
+                ...self::positivePatterns($collector['any_of'] ?? []),
+            ];
+        }
+
+        return $patterns;
     }
 }

@@ -1775,6 +1775,55 @@ deptrac:
         - type: classLike
           value: ^Pulsar\\Extension\\Psd2\\Internal\\
 
+    # --- Data Act Extension (Pulsar\\Extension\\DataAct) ---
+    - name: DataActExtension
+      collectors:
+        - type: bool
+          must:
+            - type: classLike
+              value: ^Pulsar\\Extension\\DataAct\\
+          must_not:
+            - type: classLike
+              value: ^Pulsar\\Extension\\DataAct\\Internal\\
+
+    - name: DataActExtension_Internal
+      collectors:
+        - type: classLike
+          value: ^Pulsar\\Extension\\DataAct\\Internal\\
+
+    # --- DSA Extension (Pulsar\\Extension\\Dsa) ---
+    - name: DsaExtension
+      collectors:
+        - type: bool
+          must:
+            - type: classLike
+              value: ^Pulsar\\Extension\\Dsa\\
+          must_not:
+            - type: classLike
+              value: ^Pulsar\\Extension\\Dsa\\Internal\\
+
+    - name: DsaExtension_Internal
+      collectors:
+        - type: classLike
+          value: ^Pulsar\\Extension\\Dsa\\Internal\\
+
+    # --- Observability Extension (Pulsar\\Extension\\Observability) ---
+    # The trailing separator keeps ObservabilityExport out of this layer.
+    - name: ObservabilityExtension
+      collectors:
+        - type: bool
+          must:
+            - type: classLike
+              value: ^Pulsar\\Extension\\Observability\\
+          must_not:
+            - type: classLike
+              value: ^Pulsar\\Extension\\Observability\\Internal\\
+
+    - name: ObservabilityExtension_Internal
+      collectors:
+        - type: classLike
+          value: ^Pulsar\\Extension\\Observability\\Internal\\
+
     # --- Example Extension ---
     - name: ExampleExtension
       collectors:
@@ -2081,6 +2130,12 @@ deptrac:
       - MedicalDevicesExtension_Internal
       - Psd2Extension
       - Psd2Extension_Internal
+      - DataActExtension
+      - DataActExtension_Internal
+      - DsaExtension
+      - DsaExtension_Internal
+      - ObservabilityExtension
+      - ObservabilityExtension_Internal
       - ExampleExtension
     Support: *public_deps
     Container: *public_deps
@@ -3837,6 +3892,39 @@ deptrac:
       - Routing
       - Extensibility
       - Security
+
+    DataActExtension: *public_deps
+
+    DataActExtension_Internal:
+      - DataActExtension
+      - Api
+      - Support
+      - Container
+      - Config
+      - Core
+      - ErrorHandling
+
+    DsaExtension: *public_deps
+
+    DsaExtension_Internal:
+      - DsaExtension
+      - Api
+      - Support
+      - Container
+      - Config
+      - Core
+      - ErrorHandling
+
+    ObservabilityExtension: *public_deps
+
+    ObservabilityExtension_Internal:
+      - ObservabilityExtension
+      - Api
+      - Support
+      - Container
+      - Config
+      - Core
+      - ErrorHandling
 
     # --- Auth Extension rulesets (were missing) ---
     AuthExtension: *public_deps

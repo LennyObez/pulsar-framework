@@ -65,7 +65,7 @@ use Pulsar\Cache\FrameworkCache; // FORBIDDEN - FrameworkCache is #[Internal]
 1. **Add `#[Api]` to the target class** if it represents stable, public API.
 2. **Create an `#[Api]` interface** and depend on the interface instead.
 3. **Move the usage within the same module** so it is not a cross-module import.
-4. **Baseline (last resort)**: add the target class to `tests/Unit/Integrity/architecture-baseline.json`.
+4. **Baseline (last resort)**: add the target class to `tests/Unit/Integrity/architecture-baseline.json`, with the reason. An entry whose import has gone fails the test until it is removed.
 
 **Exemptions:** Composition roots (`Pulsar\Core\Kernel`, `Pulsar\Console\Application`) are exempt because they wire the entire framework together.
 
@@ -193,18 +193,23 @@ Config: standard PHPUnit in `tests/Unit/Integrity/ArchitectureRulesTest.php`
 
 Run: `vendor/bin/phpunit -c tools/php/phpunit.xml --filter ArchitectureRulesTest`
 
-Uses `token_get_all()` to analyze all PHP files in `src/` and `extensions/*/src/`. Detects:
+Uses `token_get_all()` to analyze every PHP file under the PSR-4 roots the runtime autoloads from: `src/` for `Pulsar\`, and the map each extension manifest declares, nested extensions such as `extensions/compliance/*` included. Detects:
 
 - `use` statements (including grouped uses)
 - Fully-qualified inline references (`\Pulsar\Foo\Bar::class`)
+- Class names held in strings (`$container->get('Pulsar\Foo\Bar')`)
+
+A file that declares no namespace — a migration, a template — belongs to the module of the root that holds it. A file whose module cannot be named fails the suite rather than being read as foreign.
 
 ### Support classes
 
-| Class                  | Purpose                                                     |
-| ---------------------- | ----------------------------------------------------------- |
-| `ModuleMap`            | Maps FQCNs to module identity (`core:Auth`, `ext:Payments`) |
-| `ImportAnalyzer`       | Extracts all Pulsar class references from PHP files         |
-| `VisibilityClassifier` | Resolves `#[Api]`/`#[Internal]` visibility via reflection   |
+| Class                   | Purpose                                                                |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `ModuleBoundaryScanner` | Scans the PSR-4 roots and evaluates the module-boundary rules          |
+| `ModuleMap`             | Maps FQCNs to module identity (`core:Auth`, `ext:Payments`)            |
+| `ImportAnalyzer`        | Extracts all Pulsar class references from PHP files                    |
+| `VisibilityClassifier`  | Resolves `#[Api]`/`#[Internal]` visibility via reflection              |
+| `DeptracCoverage`       | Checks that a Deptrac layer collects every manifest-declared namespace |
 
 Located in `tests/Unit/Integrity/Support/`.
 
