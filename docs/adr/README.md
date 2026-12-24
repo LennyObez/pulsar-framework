@@ -62,7 +62,7 @@ agreed. This saves writing code against a design that will not be accepted. See
 
 <!-- BEGIN GENERATED INDEX -->
 
-**80 records: 74 in force, 6 superseded or deprecated.**
+**81 records: 75 in force, 6 superseded or deprecated.**
 
 ### In force
 
@@ -142,6 +142,7 @@ agreed. This saves writing code against a design that will not be accepted. See
 | 0078 | [A stream that cannot say it finished has not finished](0078-a-stream-that-cannot-say-it-finished-has-not-finished.md) | Accepted. Adds one method to an `#[Api]` interface no tagged release has shipped yet, plus |
 | 0079 | [A classifier that did not look is not a clean bill of health](0079-a-classifier-that-did-not-look-is-not-a-clean-bill-of-health.md) | Accepted. Adds one `#[Api(since: '1.0.0-rc.12')]` decorator over |
 | 0080 | [An inference nobody recorded is one nobody can defend](0080-an-inference-nobody-recorded-is-one-nobody-can-defend.md) | Accepted. Adds `Pulsar\AI\Audit\` — one `#[Api]` decorator over |
+| 0081 | [A release candidate admits repairs of what it already claims](0081-a-release-candidate-admits-repairs-of-what-it-already-claims.md) | Accepted. Governs every change between 1.0.0-rc.12 and the `v1.0.0` tag, and lapses at that |
 
 ### Superseded or deprecated
 

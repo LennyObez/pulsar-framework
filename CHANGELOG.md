@@ -43,6 +43,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **`docs/upgrade.md` states what a release candidate admits** ([ADR-0081](docs/adr/0081-a-release-candidate-admits-repairs-of-what-it-already-claims.md)): repairs of shipped behaviour and completion of the rc.12 subsystems, plus three exceptions named in the record.
 - **`DlpScanMiddleware`, `HtmlAwareDlpScanner` and `LogDlpFilter` accept a `SensitiveDataClassifierInterface`** instead of the final `SensitivePatternRegistry`. A widening: every existing call still type-checks, and each consumer can now be given another classifier.
 - **`DlpScanResult::__construct()` gains a trailing `DlpScanStatus $status = DlpScanStatus::Completed`.** It says whether the content was examined. Existing calls keep compiling; code that builds a result for content it did not read must now say so.
 

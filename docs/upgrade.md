@@ -10,7 +10,7 @@ This is a release candidate. The public API is frozen and covered by semantic ve
 
 That exception has been used, and this guide records each use rather than leaving the freeze stated as though it were absolute. Two sections carry them: [Upgrading from 1.0.0-rc.11 to 1.0.0-rc.12](#upgrading-from-100-rc11-to-100-rc12) for this release, and [Behavioural changes admitted under the critical-defect clause](#behavioural-changes-admitted-under-the-critical-defect-clause) for the ones before it.
 
-Bug fixes and documentation improvements may land before 1.0.0 final. New features will not.
+Until 1.0.0, a change lands only if it repairs something this release already ships or advertises, or completes a subsystem already in rc.12; three exceptions decided by the maintainer are named in [ADR-0081](adr/0081-a-release-candidate-admits-repairs-of-what-it-already-claims.md). Everything else is scheduled for 1.0.x.
 
 ## Upgrading from 1.0.0-rc.11 to 1.0.0-rc.12
 
