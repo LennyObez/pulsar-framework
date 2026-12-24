@@ -77,6 +77,7 @@ How the framework is put together, and the rules that keep it that way.
 - [Pulsar architecture](architecture.md) — The framework core is intentionally minimal.
 - [Modular monolith architecture](modular-monolith.md) — Pulsar follows a **Modular Monolith** architecture combining **Vertical Slices** and **Ports/Adapters** patterns.
 - [Boundary enforcement](boundary-enforcement.md) — Automated enforcement of module boundaries to prevent architectural erosion.
+- [The class-shape gate](class-shape.md) — What a consumer can substitute, which form of immutability each property could take, and the rules of PHP both answers rest on.
 - [Async model](async-model.md) — Why the core is synchronous, and where fibers are allowed (ADR-0005).
 - [Multi-runtime support](runtime.md) — Pulsar supports four HTTP runtimes with a unified interface.
 - [Superglobal isolation in persistent runtimes](architecture/superglobal-isolation.md) — How a persistent worker keeps one request out of the next.

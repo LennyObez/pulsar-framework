@@ -147,6 +147,40 @@ thirty-three welded and buys the count two. Those are real seams and they are wo
 opening; each belongs in a change scoped to that type, with its own ADR and its own
 snapshot diff, not smuggled into a commit whose subject is a gate.
 
+### 4. An entry names the member, and the gate refuses an entry it cannot match
+
+A baseline entry identifies a finding by what it is, never by where it sits:
+
+- a dependency site: `q1|<file>|<Class>::<member>|<site kind>|<target>`, where the member
+  is `$param`, `$property` or `method()`;
+- a property: `q2|<file>|<Class>::$<name>`.
+
+An anonymous class is named `class@anonymous#<n>`, its ordinal in its file, because its
+generated name embeds its line; a function by its namespaced name. The site kind is part
+of the key because a property and the non-promoted constructor parameter that fills it
+are two sites on one member name. An edit above a baselined site therefore leaves the
+entry in force, with one exception: a new anonymous class above another renumbers it. The
+gate then reports the old entry stale and, once it is removed, the moved finding as new. The conversion
+from line keys mapped every entry to exactly one member key.
+
+The gate refuses, rather than tolerates:
+
+- two findings producing one key (exit 1), such as a function declared on both branches
+  of a condition, since recording one would silence both;
+- an entry no finding produces any more (exit 1), judged only for the questions the run
+  asked and for files it parsed or that no longer exist, since it is a permission waiting
+  for the next finding to take its key;
+- a duplicate, line-keyed, non-string or unrecognised entry (exit 2);
+- `--generate-baseline` with `--strict`, or over a narrowed scope into the committed
+  baseline (exit 2), which would record a different run than the one that reads it.
+
+### 5. A write in `__unserialize()` is construction
+
+PHP lets a class initialise a `readonly` property inside `__unserialize()`, where nothing is
+set yet. The gate reads such a write as it reads one in the constructor or in `__clone()`, so
+a value object that restores itself stays a value object.
+[The class-shape gate](../class-shape.md) lists every rule the verdicts rest on.
+
 ## Alternatives considered
 
 ### Record all 38 and raise the ceiling by 39

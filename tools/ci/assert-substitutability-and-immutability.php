@@ -3,80 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Two questions a consumer of this framework will eventually ask, answered as a gate.
- *
- * QUESTION 1 — can a consumer substitute or decorate what the framework depends on?
- *
- * A dependency declared as a `final` concrete class cannot be substituted at all:
- * the consumer can neither implement it nor extend it, so a decorator, a spy, a
- * rate-limiting wrapper or a tenant-scoped variant are all impossible. A dependency
- * declared as a non-final concrete class can only be decorated by inheritance, which
- * couples the decorator to the internals of what it wraps and breaks the moment the
- * base class grows a method. Only an interface leaves the seam open.
- *
- * Value objects, DTOs, enums and exceptions are the legitimate exception: they carry
- * data, not behaviour, so there is nothing to substitute. The rule used to recognise
- * them is stated in {@see DataTypeRule} and is structural, never name-based.
- *
- * QUESTION 2 — which properties are mutable, and what is the strongest form each
- * one could take?
- *
- * Every property gets exactly one verdict, and the verdicts are ordered: `readonly`
- * is strictly stronger than `private(set)`, so a property that is only ever written
- * during construction is reported as should-be-readonly even when it already carries
- * `private(set)`. Recommending `private(set)` there would be a downgrade, and
- * catching that downgrade is a large part of why this gate exists.
- *
- * WHY A PARSER AND NOT A PATTERN
- *
- * Neither question survives a regex. Inside a `readonly class` a property written
- * `public string $name;` is already immutable and no textual pattern separates it
- * from a mutable one; `public private(set) array $routes = [];` is already correct
- * for one verdict and a downgrade for another depending on where it is written, and
- * that is a fact about statements elsewhere in the file. Both answers require the
- * syntax tree, so this walks it with nikic/PHP-Parser.
- *
- * WHAT THE LEGALITY RULES ARE, AND WHERE THEY COME FROM
- *
- * Every rule below was measured against the PHP binary that runs this repository
- * (PHP 8.5), not taken from memory, because getting one wrong silently corrupts a
- * whole class of verdicts:
- *
- *   readonly requires a declared type ......................... compile error without
- *   readonly is rejected on static properties ................. compile error
- *   readonly is rejected on properties with a default value ... compile error
- *   readonly is rejected on hooked properties (get or set) .... compile error
- *   readonly rejects indirect modification ($this->a[] = x) ... Error, even in the ctor
- *   readonly may be initialised from a static factory ......... legal, same class scope
- *   readonly may be re-initialised inside __clone() ........... legal since 8.3
- *   readonly may be re-initialised by clone-with .............. legal from inside the class
- *   clone-with on a readonly property from outside ............ Error
- *   asymmetric visibility requires a declared type ............ compile error without
- *   asymmetric visibility does apply to static properties ..... write from outside is an Error
- *   private(set) blocks subclass writes ....................... Error from the subclass scope
- *   protected(set) allows subclass writes ..................... legal
- *   a hooked property with no backing store is unwritable ..... Error, even in the ctor
- *   an interface `set` requirement forbids readonly ........... the implementation cannot
- *                                                               satisfy both
- *
- * An interface property requirement is not a property: it declares no storage, so it is
- * excluded from the census. Counting it reported phantom immutable properties and let
- * writes through an interface-typed receiver be credited to the phantom.
- *
- * Usage:
- *   php tools/ci/assert-substitutability-and-immutability.php
- *   php tools/ci/assert-substitutability-and-immutability.php src/Routing/Router.php
- *   php tools/ci/assert-substitutability-and-immutability.php --question=2 --json
- *   php tools/ci/assert-substitutability-and-immutability.php --generate-baseline
- *   php tools/ci/assert-substitutability-and-immutability.php --strict
- *
- * Positional arguments restrict what is REPORTED. The index is always built over the
- * whole tree, because deciding whether `Foo::$bar` is written from outside its class
- * is a question about every other file. `--index=` narrows the index too, which is
- * only useful when developing this script: types outside the narrowed index resolve
- * to `unknown` and are reported as undecidable rather than guessed at.
- *
- * Exit codes: 0 clean, 1 violations, 2 usage error.
+ * Two questions, answered from the syntax tree: can a consumer substitute what the framework depends on,
+ * and which form of immutability could each property take (ADR-0068, ADR-0077). Usage: [PATH...]
+ * [--question=1|2] [--json] [--strict] [--index=DIR] [--baseline=PATH] [--generate-baseline]. Exit: 0, 1, 2.
  */
 
 require_once __DIR__ . '/../../vendor/autoload.php';
@@ -209,7 +138,7 @@ final class WriteFact
 {
     /**
      * @param string      $kind        assign|compound|incdec|array-dim|by-ref|by-ref-arg|unset|clone-with|promotion|default|hook-backing
-     * @param string      $context     constructor|clone|method|static-method|hook|function
+     * @param string      $context     constructor|clone|unserialize|method|static-method|hook|function
      * @param string      $relation    self|factory|peer|subclass|ancestor|foreign
      * @param string|null $writerClass FQCN of the class the write appears in, null at function scope
      */
@@ -241,7 +170,7 @@ final class WriteFact
             return false;
         }
 
-        return in_array($this->context, ['constructor', 'clone'], true)
+        return in_array($this->context, ['constructor', 'clone', 'unserialize'], true)
             || in_array($this->kind, ['promotion', 'default', 'clone-with'], true)
             || ($this->relation === 'factory' && $this->context === 'static-method');
     }
@@ -466,6 +395,14 @@ final class Collector
     public array $byRefCalls = [];
 
     public int $fileCount = 0;
+
+    /**
+     * Files parsed without error, as findings name them. A run judges stale the baseline
+     * entries of these files, and those of files that no longer exist.
+     *
+     * @var array<string, true>
+     */
+    public array $analysedFiles = [];
 }
 
 // ---------------------------------------------------------------------------
@@ -721,7 +658,8 @@ final class FileVisitor extends NodeVisitorAbstract
     {
         $isAnonymous = $node->name === null;
         $fqcn = $isAnonymous
-            ? sprintf('class@anonymous:%s:%d', $this->file, $node->getStartLine())
+            // The byte offset keeps two anonymous classes on one line apart.
+            ? sprintf('class@anonymous:%s:%d@%d', $this->file, $node->getStartLine(), $node->getStartFilePos())
             : ($node->namespacedName?->toString() ?? $node->name->toString());
 
         $kind = match (true) {
@@ -732,26 +670,8 @@ final class FileVisitor extends NodeVisitorAbstract
         };
 
         $flags = $node instanceof Node\Stmt\Class_ ? $node->flags : 0;
-
-        $parent = null;
-        $interfaces = [];
-
-        if ($node instanceof Node\Stmt\Class_) {
-            $parent = $node->extends?->toString();
-            $interfaces = array_map(static fn(Node\Name $n): string => $n->toString(), $node->implements);
-        } elseif ($node instanceof Node\Stmt\Interface_) {
-            $interfaces = array_map(static fn(Node\Name $n): string => $n->toString(), $node->extends);
-        } elseif ($node instanceof Node\Stmt\Enum_) {
-            $interfaces = array_map(static fn(Node\Name $n): string => $n->toString(), $node->implements);
-        }
-
-        $attributes = [];
-
-        foreach ($node->attrGroups as $group) {
-            foreach ($group->attrs as $attribute) {
-                $attributes[] = $attribute->name->toString();
-            }
-        }
+        [$parent, $interfaces] = $this->heritage($node);
+        $attributes = $this->attributeNames($node);
 
         $fact = new ClassFact(
             $fqcn,
@@ -761,9 +681,7 @@ final class FileVisitor extends NodeVisitorAbstract
             (bool) ($flags & Modifiers::READONLY),
             $isAnonymous,
             $parent,
-            // array_map preserves keys, so the three branches above produce arrays rather
-            // than lists even though PhpParser hands them over contiguously.
-            array_values($interfaces),
+            $interfaces,
             // Filled in when the TraitUse child nodes are reached: NameResolver runs
             // ahead of this visitor per node, but it has not yet descended into the
             // class body, so reading `use X;` from here would capture the unresolved
@@ -780,6 +698,46 @@ final class FileVisitor extends NodeVisitorAbstract
         // gated separately by tools/ci/assert-psr4-compliance.php.
         $this->collector->classes[$fqcn] ??= $fact;
         $this->classStack[] = $this->collector->classes[$fqcn];
+    }
+
+    /**
+     * The parent a class-like extends, and the interfaces it extends or implements.
+     *
+     * @return array{0: string|null, 1: list<string>}
+     */
+    private function heritage(Node\Stmt\ClassLike $node): array
+    {
+        $parent = null;
+        $interfaces = [];
+
+        if ($node instanceof Node\Stmt\Class_) {
+            $parent = $node->extends?->toString();
+            $interfaces = array_map(static fn(Node\Name $n): string => $n->toString(), $node->implements);
+        } elseif ($node instanceof Node\Stmt\Interface_) {
+            $interfaces = array_map(static fn(Node\Name $n): string => $n->toString(), $node->extends);
+        } elseif ($node instanceof Node\Stmt\Enum_) {
+            $interfaces = array_map(static fn(Node\Name $n): string => $n->toString(), $node->implements);
+        }
+
+        // array_map preserves keys, so the three branches above produce arrays rather
+        // than lists even though PhpParser hands them over contiguously.
+        return [$parent, array_values($interfaces)];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function attributeNames(Node\Stmt\ClassLike $node): array
+    {
+        $attributes = [];
+
+        foreach ($node->attrGroups as $group) {
+            foreach ($group->attrs as $attribute) {
+                $attributes[] = $attribute->name->toString();
+            }
+        }
+
+        return $attributes;
     }
 
     /**
@@ -805,12 +763,7 @@ final class FileVisitor extends NodeVisitorAbstract
         if ($node instanceof Node\Stmt\ClassMethod) {
             $name = $node->name->toString();
             $isStatic = $node->isStatic();
-            $context = match (true) {
-                strtolower($name) === '__construct' => 'constructor',
-                strtolower($name) === '__clone' => 'clone',
-                $isStatic => 'static-method',
-                default => 'method',
-            };
+            $context = $this->methodContext($name, $isStatic);
             $this->funcStack[] = ['name' => $name, 'isStatic' => $isStatic, 'isClosure' => false, 'context' => $context];
             // array_values(): the positions this records ARE parameter indexes, so the
             // list-ness has to be true rather than assumed of whatever the parser handed back.
@@ -820,7 +773,8 @@ final class FileVisitor extends NodeVisitorAbstract
             $name = $node->name->toString();
             $this->funcStack[] = ['name' => $name, 'isStatic' => false, 'isClosure' => false, 'context' => 'function'];
             $this->recordCalleeSignature(array_values($node->params), $name, isFunction: true);
-            $this->recordReturnTypeSite($node->returnType, $name, $node->getStartLine());
+            // Qualified, so same-named functions of two namespaces in one file stay apart.
+            $this->recordReturnTypeSite($node->returnType, $node->namespacedName?->toString() ?? $name, $node->getStartLine());
         } elseif ($node instanceof Node\PropertyHook) {
             $hookName = $node->name->toString();
             $this->funcStack[] = ['name' => $hookName, 'isStatic' => false, 'isClosure' => false, 'context' => 'hook'];
@@ -831,6 +785,20 @@ final class FileVisitor extends NodeVisitorAbstract
 
         $this->scopeTypes[] = [];
         $this->scopeFresh[] = [];
+    }
+
+    /**
+     * When the writes of a method's body happen: readonly may be initialised in the first three.
+     */
+    private function methodContext(string $name, bool $isStatic): string
+    {
+        return match (true) {
+            strtolower($name) === '__construct' => 'constructor',
+            strtolower($name) === '__clone' => 'clone',
+            strtolower($name) === '__unserialize' => 'unserialize',
+            $isStatic => 'static-method',
+            default => 'method',
+        };
     }
 
     /**
@@ -3152,6 +3120,193 @@ final class SubstitutabilityAnalyzer
 }
 
 // ---------------------------------------------------------------------------
+// Baseline — the findings accepted so far, keyed by member
+// ---------------------------------------------------------------------------
+
+/**
+ * Keys name the member, never the line, so an edit above a baselined site does not
+ * re-arm it. An anonymous class is named by its ordinal in its file for the same reason.
+ */
+final class FindingKeys
+{
+    /** @var array<string, string> */
+    private array $anonymousKeys = [];
+
+    /**
+     * @param array<string, ClassFact> $classes in traversal order, which is source order within a file
+     */
+    public function __construct(array $classes)
+    {
+        $anonymousByFile = [];
+
+        foreach ($classes as $fqcn => $class) {
+            if ($class->isAnonymous) {
+                $anonymousByFile[$class->file][] = $fqcn;
+            }
+        }
+
+        foreach ($anonymousByFile as $inFile) {
+            foreach ($inFile as $ordinal => $fqcn) {
+                $this->anonymousKeys[$fqcn] = 'class@anonymous#' . ($ordinal + 1);
+            }
+        }
+    }
+
+    public function forSite(DependencySite $site): string
+    {
+        return sprintf(
+            'q1|%s|%s::%s|%s|%s',
+            $site->file,
+            $this->forClass($site->dependingClass),
+            $site->member,
+            $site->siteKind,
+            $site->targetFqcn,
+        );
+    }
+
+    public function forProperty(PropertyFact $property): string
+    {
+        return sprintf(
+            'q2|%s|%s::$%s',
+            $property->file,
+            $this->forClass($property->declaringClass),
+            $property->name,
+        );
+    }
+
+    private function forClass(string $class): string
+    {
+        return $this->anonymousKeys[$class] ?? $class;
+    }
+}
+
+/**
+ * The accepted findings, and what this run produced against them.
+ */
+final class Baseline
+{
+    /** @var list<string> what is wrong with each entry that cannot be read as a member key */
+    public private(set) array $malformed = [];
+
+    /** @var list<string> */
+    public private(set) array $collisions = [];
+
+    /** @var list<string> keys of the findings no entry accepts */
+    public private(set) array $unaccepted = [];
+
+    /** @var array<string, true> */
+    private array $entries = [];
+
+    /** @var array<string, string> key => where the finding is, for the collision and stale refusals */
+    private array $produced = [];
+
+    /**
+     * The entries of a file, or none when there is no file.
+     */
+    public static function fromFile(string $path): self
+    {
+        $baseline = new self();
+
+        if (!is_file($path)) {
+            return $baseline;
+        }
+
+        /** @var mixed $decoded */
+        $decoded = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        $entries = is_array($decoded) && isset($decoded['entries']) && is_array($decoded['entries'])
+            ? $decoded['entries']
+            : [];
+
+        /** @var mixed $entry */
+        foreach ($entries as $entry) {
+            $baseline->accept($entry);
+        }
+
+        return $baseline;
+    }
+
+    private function accept(mixed $entry): void
+    {
+        if (!is_string($entry)) {
+            $this->malformed[] = 'non-string entry ' . json_encode($entry);
+
+            return;
+        }
+
+        if (isset($this->entries[$entry])) {
+            $this->malformed[] = 'duplicate entry ' . $entry;
+        } elseif (preg_match('/^q[12]\|[^|]+\|\d+\|/', $entry) === 1) {
+            $this->malformed[] = 'line-keyed entry ' . $entry;
+        } elseif (preg_match('/^(?:q1\|[^|]+\|[^|]+::[^|]+\|[^|]+\|[^|]+|q2\|[^|]+\|[^|]+::\$[^|]+)$/', $entry) !== 1) {
+            $this->malformed[] = 'entry of no known shape ' . $entry;
+        }
+
+        $this->entries[$entry] = true;
+    }
+
+    /**
+     * Hold one finding of this run against the entries.
+     */
+    public function record(string $key, string $where): void
+    {
+        if (isset($this->produced[$key])) {
+            $this->collisions[] = sprintf('%s at %s and at %s', $key, $this->produced[$key], $where);
+        }
+
+        $this->produced[$key] = $where;
+
+        if (!isset($this->entries[$key])) {
+            $this->unaccepted[] = $key;
+        }
+    }
+
+    /**
+     * An entry nothing produces any more is a permission waiting for the next finding
+     * that happens to take its key. Only entries this run could have produced count.
+     *
+     * @param array<string, true>   $analysedFiles
+     * @param Closure(string): bool $inReport
+     *
+     * @return list<string>
+     */
+    public function stale(string $question, string $rootDir, array $analysedFiles, Closure $inReport): array
+    {
+        $stale = [];
+
+        foreach (array_keys($this->entries) as $entry) {
+            $fields = explode('|', $entry);
+            $evaluated = $question === 'both' || $fields[0] === 'q' . $question;
+
+            // A file no longer on disk was deleted, whatever the scope: its entries would silence
+            // whatever next takes the path.
+            $onDisk = preg_match('#^([A-Za-z]:[/\\\\]|/)#', $fields[1]) === 1 ? $fields[1] : $rootDir . '/' . $fields[1];
+            $judged = !is_file($onDisk) || (isset($analysedFiles[$fields[1]]) && $inReport($fields[1]));
+
+            if ($evaluated && $judged && !isset($this->produced[$entry])) {
+                $stale[] = $entry;
+            }
+        }
+
+        return $stale;
+    }
+
+    /**
+     * Accept what this run produced, nothing else.
+     */
+    public function write(string $path): void
+    {
+        $keys = $this->unaccepted;
+        sort($keys);
+        $payload = [
+            'generated' => date('c'),
+            'note' => 'Entries accepted as pre-existing, keyed by member rather than line. Removing an entry re-arms the gate for that site.',
+            'entries' => $keys,
+        ];
+        file_put_contents($path, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    }
+}
+
+// ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 
@@ -3227,6 +3382,107 @@ function relativePath(string $path, string $rootDir): string
     return str_starts_with($normalised, $root) ? substr($normalised, strlen($root)) : $normalised;
 }
 
+/** Compared resolved, so `./tools/...` or an absolute spelling is the same file. */
+function resolvedPath(string $path): string
+{
+    return (realpath(dirname($path)) ?: dirname($path)) . '/' . basename($path);
+}
+
+/**
+ * The committed baseline must record every finding the default run produces, nothing more.
+ */
+function refusePartialBaseline(bool $strict, bool $partialScope, string $baselinePath, string $committedPath): void
+{
+    if ($strict || ($partialScope && resolvedPath($baselinePath) === resolvedPath($committedPath))) {
+        fwrite(STDERR, "--generate-baseline records the default run: drop --strict, and narrow the scope only with --baseline=.\n");
+
+        exit(2);
+    }
+}
+
+/**
+ * @param list<string> $malformed
+ */
+function refuseMalformedEntries(array $malformed, string $baselineName): void
+{
+    if ($malformed === []) {
+        return;
+    }
+
+    fwrite(STDERR, sprintf(
+        "%s cannot be read as a member-keyed baseline:\n  %s\n\n"
+        . "Regenerate it with --generate-baseline after checking that the current findings are the accepted ones.\n",
+        $baselineName,
+        implode("\n  ", $malformed),
+    ));
+
+    exit(2);
+}
+
+/**
+ * Hold every finding of the run against the baseline.
+ *
+ * @param list<SiteVerdict>                                       $siteVerdicts
+ * @param list<array{class: ClassFact, verdict: PropertyVerdict}> $nonCompliant
+ */
+function recordFindings(Baseline $baseline, FindingKeys $keys, array $siteVerdicts, array $nonCompliant, bool $strict): void
+{
+    $blockingSiteVerdicts = $strict
+        ? ['final-concrete', 'open-concrete', 'abstract-concrete', 'external-final-concrete']
+        : ['final-concrete'];
+
+    foreach ($siteVerdicts as $verdict) {
+        if (!in_array($verdict->verdict, $blockingSiteVerdicts, true)) {
+            continue;
+        }
+
+        $baseline->record($keys->forSite($verdict->site), $verdict->site->file . ':' . $verdict->site->line);
+    }
+
+    foreach ($nonCompliant as $entry) {
+        $property = $entry['verdict']->property;
+        $baseline->record($keys->forProperty($property), $property->file . ':' . $property->line);
+    }
+}
+
+/**
+ * @param list<string> $collisions
+ */
+function refuseCollisions(array $collisions): void
+{
+    if ($collisions === []) {
+        return;
+    }
+
+    fwrite(STDERR, sprintf(
+        "Two findings share one baseline key, so recording one would silence both:\n  %s\n",
+        implode("\n  ", $collisions),
+    ));
+
+    exit(1);
+}
+
+/**
+ * @param list<string> $stale
+ */
+function refuseStaleEntries(array $stale, string $baselineName): void
+{
+    if ($stale === []) {
+        return;
+    }
+
+    fwrite(STDERR, sprintf(
+        "%d baseline entr%s no longer produced: remove %s from %s.\n  %s\n",
+        count($stale),
+        count($stale) === 1 ? 'y is' : 'ies are',
+        count($stale) === 1 ? 'it' : 'them',
+        $baselineName,
+        implode("\n  ", $stale),
+    ));
+
+    exit(1);
+}
+
 /** @var list<string> $arguments */
 $arguments = array_values(array_filter($argv ?? [], 'is_string'));
 array_shift($arguments);
@@ -3287,6 +3543,11 @@ if (!in_array($question, ['1', '2', 'both'], true)) {
     fwrite(STDERR, "--question must be 1, 2 or both\n");
 
     exit(2);
+}
+
+if ($generateBaseline) {
+    $partialScope = $question !== 'both' || $reportPaths !== [] || $indexOverride !== null;
+    refusePartialBaseline($strict, $partialScope, $baselinePath, $rootDir . '/tools/php/substitutability-baseline.json');
 }
 
 $indexRoots = $indexOverride === null
@@ -3352,6 +3613,7 @@ foreach ($indexFiles as $file) {
     }
 
     $collector->fileCount++;
+    $collector->analysedFiles[relativePath($file, $rootDir)] = true;
 
     // TWO PASSES, NOT TWO VISITORS ON ONE. `NameResolver` rewrites a class name
     // when the traversal reaches the node carrying it, so a second visitor sharing
@@ -3449,74 +3711,23 @@ $phase('question 2');
 
 // -- baseline ---------------------------------------------------------------
 
-$baselineKey = static function (string $kind, string $file, int $line, string $subject): string {
-    return $kind . '|' . $file . '|' . $line . '|' . $subject;
-};
+$baselineName = relativePath($baselinePath, $rootDir);
+$baseline = $generateBaseline ? new Baseline() : Baseline::fromFile($baselinePath);
+refuseMalformedEntries($baseline->malformed, $baselineName);
 
-$baseline = [];
+recordFindings($baseline, new FindingKeys($collector->classes), $siteVerdicts, $nonCompliant, $strict);
+refuseCollisions($baseline->collisions);
 
-if (!$generateBaseline && is_file($baselinePath)) {
-    /** @var mixed $decoded */
-    $decoded = json_decode((string) file_get_contents($baselinePath), true, 512, JSON_THROW_ON_ERROR);
-    $entries = is_array($decoded) && isset($decoded['entries']) && is_array($decoded['entries'])
-        ? $decoded['entries']
-        : [];
-
-    /** @var mixed $entry */
-    foreach ($entries as $entry) {
-        if (is_string($entry)) {
-            $baseline[$entry] = true;
-        }
-    }
-}
-
-$blockingSiteVerdicts = $strict
-    ? ['final-concrete', 'open-concrete', 'abstract-concrete', 'external-final-concrete']
-    : ['final-concrete'];
-
-$violations = [];
-
-foreach ($siteVerdicts as $verdict) {
-    if (!in_array($verdict->verdict, $blockingSiteVerdicts, true)) {
-        continue;
-    }
-
-    $key = $baselineKey('q1', $verdict->site->file, $verdict->site->line, $verdict->site->targetFqcn);
-
-    if (isset($baseline[$key])) {
-        continue;
-    }
-
-    $violations[] = ['key' => $key, 'kind' => 'q1', 'verdict' => $verdict];
-}
-
-foreach ($nonCompliant as $entry) {
-    $verdict = $entry['verdict'];
-    $key = $baselineKey(
-        'q2',
-        $verdict->property->file,
-        $verdict->property->line,
-        $verdict->property->declaringClass . '::$' . $verdict->property->name,
-    );
-
-    if (isset($baseline[$key])) {
-        continue;
-    }
-
-    $violations[] = ['key' => $key, 'kind' => 'q2', 'verdict' => $verdict];
-}
+$violations = $baseline->unaccepted;
 
 if ($generateBaseline) {
-    $payload = [
-        'generated' => date('c'),
-        'note' => 'Entries accepted as pre-existing. Removing an entry re-arms the gate for that site.',
-        'entries' => array_values(array_map(static fn(array $v): string => (string) $v['key'], $violations)),
-    ];
-    file_put_contents($baselinePath, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
-    printf("Baseline written: %s (%d entries)\n", relativePath($baselinePath, $rootDir), count($violations));
+    $baseline->write($baselinePath);
+    printf("Baseline written: %s (%d entries)\n", $baselineName, count($violations));
 
     exit(0);
 }
+
+refuseStaleEntries($baseline->stale($question, $rootDir, $collector->analysedFiles, $inReport), $baselineName);
 
 // -- report -----------------------------------------------------------------
 

@@ -11,12 +11,12 @@
       "why": "Lowered from 10 to 9: the block holding IdentityTest's assertSame(true, true) no longer matches once rememberPossiblyImpureFunctionValues is off, so it was removed. The 9 that remain are four blocks, all Category A — assertions PHPStan proves tautological because the production return type is narrowed to a literal (AnonymousIdentity::isAuthenticated() is typed false, an authenticated Identity::isAuthenticated() is typed true). The tests still defend the contract: widen the return type and the assertion becomes meaningful again."
     },
     "tools/php/substitutability-baseline.json": {
-      "findings": 1292,
+      "findings": 1282,
       "unit": "entries recorded by --generate-baseline, one per accepted finding",
       "owner": "composer class-shape, tools/ci/assert-substitutability-and-immutability.php",
-      "raisedFrom": 1286,
-      "raisedOn": "2026-09-02",
-      "why": "1286 was measured on 2026-08-26 by ADR-0068 and was correct for the analyser as it then stood. Two things moved it. First, the analyser was repaired: it could not see a property written through a by-reference argument, so `sodium_memzero($this->derivedKey)` and `sodium_crypto_secretstream_xchacha20poly1305_push($this->state, ...)` read as calls that touched nothing, and both properties were reported as findings whose recommended fix — readonly — PHP rejects at runtime. Running the unfixed and the fixed script over the same tree at the same moment measured 1294 and 1292: two findings disappeared, none appeared, and both are named in ADR-0077. Second, the tree moved: of the difference from 1286, thirty-two entries are the same findings at addresses that shifted when a file grew, thirty-three are addresses that no longer produce a finding and were dropped, and SEVEN are new. Those seven are recorded, each for its own stated reason: three observers of ControlEvidenceGatherer sealed by ADR-0050 alongside four siblings already recorded on the same constructor; two #[Override] returns in RoutingConnection matching nineteen accepted entries of the identical shape, where the alternative is changing an #[Api] interface across ten implementations during RC; SealedArchiveBackupService on ArchiveSeal, which owns SubKeyId::BackupArchiveSeal and whose real substitution seam is the KeyProviderInterface inside it; and SealedArchiveWriter::$handle, a promoted stream resource for which PHP has no type, so the readonly the gate asks for is unreachable by declaration. Per-item argument: docs/adr/0077-a-ceiling-is-a-ratchet-only-while-its-reason-names-the-number.md."
+      "raisedFrom": 1292,
+      "raisedOn": "2026-10-07",
+      "why": "Lowered from 1292 to 1282, the count --generate-baseline measured on 2026-10-07 with entries keyed by member (ADR-0068 §4): the Studio adapter importing McpServer's internal SubprocessRunner was deleted with its entry, and the others no longer produce a finding. The seven entries first recorded when the ceiling became 1292 are argued per item in docs/adr/0077-a-ceiling-is-a-ratchet-only-while-its-reason-names-the-number.md."
     }
   },
   "notRatchetedHere": {
