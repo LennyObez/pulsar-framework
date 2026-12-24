@@ -8,6 +8,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
+use function array_diff_key;
+use function array_keys;
 use function array_map;
 use function array_shift;
 use function array_slice;
@@ -16,12 +18,15 @@ use function count;
 use function dirname;
 use function end;
 use function explode;
+use function file;
 use function file_get_contents;
 use function implode;
 use function in_array;
 use function is_array;
 use function is_dir;
 use function is_file;
+use function is_string;
+use function json_decode;
 use function preg_match;
 use function preg_match_all;
 use function rtrim;
@@ -38,6 +43,7 @@ use function token_get_all;
 use function trim;
 
 use const DIRECTORY_SEPARATOR;
+use const JSON_THROW_ON_ERROR;
 use const PREG_OFFSET_CAPTURE;
 use const PREG_SET_ORDER;
 use const T_ABSTRACT;
@@ -62,30 +68,17 @@ use const T_USE;
 use const T_WHITESPACE;
 
 /**
- * The ASVS matrix is the page most likely to be believed and least able to defend itself.
- *
- * It is hand-written markdown about a moving tree, and for a long stretch twenty-eight of
- * its rows carried a ✅ beside nothing but a module name — `src/Auth/**`, `SessionConfig`,
- * "MIME sniffing". That is the exact failure the compliance system refuses to allow in
- * code (ADR-0045: a status is observed, never written), reproduced by hand on a security
- * page, where an assessor reads the tick and stops.
- *
- * These cases hold the page to the definition it now states: a ✅ names the file and line
- * the control lives at, and the test that fails when the control is removed. They grade
- * citations, not correctness — no test can read a row and decide whether the clause is
- * genuinely satisfied. What they can do is fail the moment a row stops pointing at
- * something that exists, which is how the twenty-eight got there in the first place:
- * nothing was ever going to notice.
- *
- * Paths are checked in the Control column only. The Status column carries the page's
- * record of citations that were withdrawn — three of them name paths that were deleted or
- * never existed, and say so — and a check that could not tell a withdrawal from a claim
- * would push the page into deleting its own history to stay green.
+ * Holds the ASVS matrix to what it states: a ✅ names the line its control lives at and the test that
+ * fails without it (ADR-0045). Paths are checked in the Control column only: the Status column also
+ * records withdrawn citations.
  */
 #[CoversNothing]
 final class AsvsMatrixClaimsTest extends TestCase
 {
     private const string MATRIX = 'docs/security/asvs-l2-matrix.md';
+
+    /** Each `File.php:line` test citation of the Control column, mapped to the test method it names. */
+    private const string TEST_CITATIONS = 'asvs-test-citations.json';
 
     /** Repository directories a backticked token may legitimately point into. */
     private const array EVIDENCE_ROOTS = [
@@ -242,6 +235,92 @@ final class AsvsMatrixClaimsTest extends TestCase
             $missing,
             'The matrix cites tests that do not exist: ' . implode('; ', $missing),
         );
+    }
+
+    /**
+     * A test cited by line must still be the test at that line: a shift lands on a
+     * neighbour that is as much a test, so each line is pinned in TEST_CITATIONS.
+     */
+    #[Test]
+    public function everyTestLineCitationLandsInsideTheTestItWasPinnedTo(): void
+    {
+        $pinned = json_decode((string) file_get_contents(__DIR__ . '/' . self::TEST_CITATIONS), true, 4, JSON_THROW_ON_ERROR);
+        self::assertIsArray($pinned);
+        $citations = $this->testLineCitations();
+        $found = [];
+        $offenders = [];
+
+        foreach ($citations as [$clause, $cited, $line]) {
+            $key = sprintf('%s:%d', $cited, $line);
+            $found[$key] = true;
+            $test = $this->testAtLine($cited, $line);
+            $pin = $pinned[$key] ?? null;
+
+            if ($test === null) {
+                $offenders[] = sprintf('%s -> %s is not inside a #[Test] method of a single file', $clause, $key);
+            } elseif ($test !== $pin) {
+                $offenders[] = sprintf('%s -> %s is inside %s(), pinned to %s', $clause, $key, $test, is_string($pin) ? $pin . '()' : 'nothing');
+            }
+        }
+
+        foreach (array_keys(array_diff_key($pinned, $found)) as $stale) {
+            $offenders[] = sprintf('%s is pinned in %s but no longer cited', $stale, self::TEST_CITATIONS);
+        }
+
+        self::assertNotSame([], $citations, 'no test line citation was found; the citation form changed under this test');
+        self::assertSame([], $offenders, "Test citations that no longer point at their test:\n  " . implode("\n  ", $offenders));
+    }
+
+    /**
+     * Each line of a test file the matrix cites; of a range, its first line.
+     *
+     * @return list<array{string, string, int}> the clause, the file as cited, the line
+     */
+    private function testLineCitations(): array
+    {
+        $citations = [];
+
+        foreach ($this->rows() as [$clause, $control]) {
+            preg_match_all('#`([^`]*?[A-Za-z0-9_]+Test\.php):([0-9,\-]+)`#', $control, $matches, PREG_SET_ORDER);
+
+            foreach ($matches as [, $cited, $lines]) {
+                foreach (explode(',', $lines) as $item) {
+                    $citations[] = [$clause, $cited, (int) explode('-', $item)[0]];
+                }
+            }
+        }
+
+        return $citations;
+    }
+
+    /**
+     * The #[Test] method that holds a cited line, or null when none does or no single file answers the citation.
+     */
+    private function testAtLine(string $cited, int $line): ?string
+    {
+        $path = $this->resolveCitedFile($cited);
+
+        if ($path === null) {
+            return null;
+        }
+
+        $enclosing = null;
+
+        foreach ($this->declaredFunctions($path) as $function) {
+            if ($line >= $function['start'] && $line <= $function['end']) {
+                $enclosing = $function;
+            }
+        }
+
+        if ($enclosing === null) {
+            return null;
+        }
+
+        // The header runs from the span's first line (doc block, attributes) to the function's name.
+        $span = implode('', array_slice((array) file($path), $enclosing['start'] - 1, $enclosing['end'] - $enclosing['start'] + 1));
+        $header = strstr($span, 'function ' . $enclosing['name'], true);
+
+        return $header !== false && str_contains($header, '#[Test') ? $enclosing['name'] : null;
     }
 
     /**
