@@ -53,13 +53,14 @@ When ≤ 500 LOC is achievable without artificial splitting, prefer it. The CI c
 
 ### 3. Release PRs must be minimal.
 
-A release PR (the PR that bumps `composer.json`, `Version::PRERELEASE_SUFFIX`, and adds the `CHANGELOG.md` entry for an `rc.x` or `1.0.0` tag) MUST be ≤ 100 LOC of substantive diff. If it touches feature code, that feature code did not belong in the release PR — it should have shipped in a prior feature PR and been listed in the changelog.
+A release PR (the PR that bumps the `src/Core/Version.php` constants, and adds the `CHANGELOG.md` entry for an `rc.x` or `1.0.0` tag) MUST be ≤ 100 LOC of substantive diff. If it touches feature code, that feature code did not belong in the release PR — it should have shipped in a prior feature PR and been listed in the changelog.
 
 Concretely, an `rc.x` or GA release PR may modify:
 
-- `composer.json` (version field, possibly lock-file cascade),
-- `composer.lock` (regenerated),
-- `src/Core/Version.php` (`PRERELEASE_SUFFIX` constant),
+- `src/Core/Version.php` (the version constants),
+- the files `composer version:sync` derives from them,
+- the tests that pin the version as a literal (`tests/Unit/Core/VersionTest.php`,
+  `tests/E2E/BootPipelineTest.php`), which are deliberately not derived,
 - `CHANGELOG.md` (additions).
 
 Anything else is a bundling violation and the release PR is rejected.

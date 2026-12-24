@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pulsar\Tests\Unit\Tooling;
 
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
 use Pulsar\Tests\Unit\Tooling\Support\PlantedGitRepository;
@@ -13,41 +14,11 @@ use Pulsar\Tests\Unit\Tooling\Support\PlantsDefectsForGates;
 use function str_replace;
 
 /**
- * Plants what `composer version:check` exists to refuse, and observes the refusal.
- *
- * The gate was written because the repository had already drifted and nothing had
- * noticed: 26 bundled manifests at `1.0.0-rc.11`, seven claiming a `1.0.0` the framework
- * has not released, one still at `0.2.0`, and — the one that mattered — a
- * supported-versions table telling anyone about to report a vulnerability that fixes went
- * to a release that was no longer current. Every one of those was a string that was
- * perfectly valid on its own; only the comparison was missing.
- *
- * So the comparison is what gets planted here, one failure at a time, against the real
- * script through the `--root=` option its header documents. Every case is a shape the
- * repository was actually found in, or a shape it could rot into next:
- *
- *   - a manifest left at the previous release, which is how 26 of them were found;
- *   - a manifest claiming a stable version the framework has not reached, which is how
- *     seven of them were found;
- *   - a supported-versions table naming a release that is not the current one;
- *   - a declared site whose sentence was reworded, so the map that judges it silently
- *     stops judging anything — the way a gate turns into no gate;
- *   - a release tag on HEAD that disagrees with composer.json, which is the one
- *     disagreement consumers RESOLVE rather than read;
- *   - a brand-new file announcing an older release as the current one, which no map
- *     could have anticipated;
- *   - a `requires` floor naming a package the repository does not ship, so the floor
- *     could never have been satisfied or checked.
- *
- * Two cases exist to stop the gate from becoming a blanket ban on old version strings,
- * which would be the same mistake in the other direction. {@see
- * itLeavesHistoryAloneWhenItNamesTheReleaseSomethingAppearedIn()} plants an `@since`
- * marker and an `@deprecated Since` line naming an old release and requires the gate to
- * stay silent; {@see itAcceptsATreeInWhichEveryDeclaredVersionAgrees()} requires it to
- * stay silent on a whole healthy tree, without which every assertion below would also be
- * produced by a script that refuses its input unconditionally.
+ * Plants, one at a time through `--root=`, what `composer version:check` exists to refuse. Two cases keep
+ * it from banning old version strings altogether: an `@since` that names the release something appeared
+ * in, and a whole tree in which every declared version agrees.
  */
-#[GuardsGate(gate: 'tools/version/sync-version.php', plants: 'a bundled manifest left at the previous release, one claiming a release the framework has not made, a supported-versions table naming a version that is not current, a declared site reworded out of existence, a release tag disagreeing with composer.json, a new file announcing an old release as current, and a dependency floor naming a package the repository does not ship')]
+#[GuardsGate(gate: 'tools/version/sync-version.php', plants: 'a bundled manifest left at the previous release, one claiming a release the framework has not made, a supported-versions table naming a version that is not current, a declared site reworded out of existence, a release tag disagreeing with the Version.php constants, a composer.json declaring a version, unreadable constants, a new file announcing an old release as current, and a dependency floor naming a package the repository does not ship')]
 final class VersionConsistencyGateTest extends TestCase
 {
     use PlantsDefectsForGates;
@@ -88,7 +59,7 @@ final class VersionConsistencyGateTest extends TestCase
             0,
             $status,
             "the gate refuses a tree in which every declared version already agrees with\n"
-            . "composer.json. Nothing below distinguishes a gate that judges from one that refuses\n"
+            . "the Version.php constants. Nothing below distinguishes a gate that judges from one that refuses\n"
             . "whatever it is handed, so this case has to hold before any of them mean anything.\n"
             . $stdout . $stderr,
         );
@@ -192,23 +163,61 @@ final class VersionConsistencyGateTest extends TestCase
      * The one disagreement consumers resolve rather than read.
      */
     #[Test]
-    public function itRefusesAReleaseTagOnHeadThatDisagreesWithComposerJson(): void
+    #[TestWith(['v' . self::PREVIOUS])]
+    #[TestWith(['V1.0.1'])]
+    #[TestWith(['v1.0'])]
+    #[TestWith(['1.0.1.0'])]
+    #[TestWith(['v1.0.0-rc.12+build.5'])]
+    #[TestWith(['1.0.0-rc.12'])]
+    #[TestWith(['v2RC1'])]
+    public function itRefusesAReleaseTagOnHeadThatDisagreesWithVersionConstants(string $tag): void
     {
         $tree = $this->plantConsistentRepository();
         $tree->commit('release');
-        $tree->tag('v' . self::PREVIOUS);
+        $tree->tag($tag);
 
         [$status, , $stderr] = $this->check($tree);
 
         self::assertSame(
             1,
             $status,
-            "composer version:check accepted a release tag naming a version composer.json does not.\n"
-            . "Packagist publishes the tag, so every consumer would resolve that version while the\n"
-            . 'tree, the manifests and Version::full() all said another one.',
+            "composer version:check accepted release tag {$tag}, which is not v" . self::CURRENT . ".\n"
+            . 'Packagist publishes the tag, so every consumer would resolve it.',
         );
-        self::assertStringContainsString('v' . self::PREVIOUS, $stderr);
+        self::assertStringContainsString($tag, $stderr);
         self::assertStringContainsString('points at HEAD', $stderr);
+    }
+
+    #[Test]
+    public function itAcceptsTheReleaseTagSpelledFromTheConstants(): void
+    {
+        $tree = $this->plantConsistentRepository();
+        $tree->commit('release');
+        $tree->tag('v' . self::CURRENT);
+
+        [$status, $stdout, $stderr] = $this->check($tree);
+
+        self::assertSame(0, $status, $stdout . $stderr);
+        self::assertStringContainsString('1 release tag(s) on HEAD agree', $stdout);
+    }
+
+    /**
+     * A tag naming no release, unreadable as a version or read as a branch, is left alone.
+     */
+    #[Test]
+    #[TestWith(['2026-10-07-backup'])]
+    #[TestWith(['v1.0.0-rc.10-hotfix'])]
+    #[TestWith(['master'])]
+    #[TestWith(['dev-main'])]
+    public function itLeavesATagThatNamesNoReleaseAlone(string $tag): void
+    {
+        $tree = $this->plantConsistentRepository();
+        $tree->commit('work');
+        $tree->tag($tag);
+
+        [$status, $stdout, $stderr] = $this->check($tree);
+
+        self::assertSame(0, $status, $stdout . $stderr);
     }
 
     /**
@@ -326,10 +335,12 @@ final class VersionConsistencyGateTest extends TestCase
      * A source that cannot be read is not a source that agrees.
      */
     #[Test]
-    public function itRefusesToJudgeATreeWhoseSourceVersionIsNotASemverString(): void
+    public function itRefusesToJudgeATreeWhoseVersionConstantsCannotBeRead(): void
     {
         $tree = $this->plantConsistentRepository();
-        $tree->write('composer.json', "{\n  \"name\": \"pulsar/framework\",\n  \"version\": \"latest\"\n}\n");
+        $tree->write('src/Core/Version.php', "<?php\n\nfinal class Version\n{\n    public const int MAJOR = 1;\n"
+            . "    public const int MINOR = 0;\n    public const int PATCH = 0;\n"
+            . "    public const string PRERELEASE_SUFFIX = 'latest';\n}\n");
 
         [$status, , $stderr] = $this->check($tree);
 
@@ -340,7 +351,22 @@ final class VersionConsistencyGateTest extends TestCase
             . 'Exit 0 there would be the worst of the three outcomes: a clean report earned by '
             . 'having compared nothing.',
         );
-        self::assertStringContainsString('not a semver string', $stderr);
+        self::assertStringContainsString('declares no PRERELEASE_SUFFIX', $stderr);
+    }
+
+    /**
+     * A second declaration is a copy someone has to keep equal by hand.
+     */
+    #[Test]
+    public function itRefusesAComposerJsonThatDeclaresAVersion(): void
+    {
+        $tree = $this->plantConsistentRepository();
+        $tree->write('composer.json', "{\n  \"name\": \"pulsar/framework\",\n  \"version\": \"" . self::CURRENT . "\"\n}\n");
+
+        [$status, , $stderr] = $this->check($tree);
+
+        self::assertSame(1, $status, 'a composer.json version agreeing with the constants today was accepted as a second source: ' . $stderr);
+        self::assertStringContainsString('composer.json: declares a `version`', $stderr);
     }
 
     /**
@@ -365,10 +391,9 @@ final class VersionConsistencyGateTest extends TestCase
         $version = self::CURRENT;
         $short = 'rc.12';
 
-        $repository->write('composer.json', <<<JSON
+        $repository->write('composer.json', <<<'JSON'
             {
-              "name": "pulsar/framework",
-              "version": "{$version}"
+              "name": "pulsar/framework"
             }
 
             JSON);
@@ -423,6 +448,7 @@ final class VersionConsistencyGateTest extends TestCase
             Pulsar Framework {$version}: Installation and setup.
 
             ```bash
+            composer config repositories.pulsar '{"options": {"versions": {"pulsar/framework": "{$version}"}}}'
             composer require pulsar/framework:^{$version}
             ```
 

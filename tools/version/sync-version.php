@@ -3,119 +3,14 @@
 declare(strict_types=1);
 
 /**
- * One version, one source of truth.
- *
- * composer.json's `version` is the source. Everything else in the repository that
- * states which version this is -- the compile-time constants, 34 bundled extension
- * manifests, the supported-versions table a reporter reads before filing a CVE, the
- * README status line, the issue template, the installation guide -- is DERIVED from
- * it by this script or VERIFIED against it, and the build refuses a tree where any of
- * them disagrees.
- *
- * Before this, exactly one file was derived (src/Core/Version.php) and everything else
- * drifted: 26 manifests sat at 1.0.0-rc.11, seven claimed 1.0.0 -- a release the
- * framework has not made -- one was still at 0.2.0, and .github/SECURITY.md told the
- * world that security fixes went to rc.11 while the current release was rc.12. None of
- * it was noticed, because nothing was looking.
- *
- * ---------------------------------------------------------------------------------
- * WHY composer.json KEEPS ITS `version` FIELD
- *
- * `composer validate` warns that a published package should leave `version` out and
- * let the git tag be the truth, because Packagist derives the version from the tag and
- * a field that disagrees with the tag misleads every reader of the file. That is a
- * real hazard and it is worth answering rather than ignoring.
- *
- * It is answered by three facts about THIS repository.
- *
- *   1. There is no tag to derive from. `git describe` on this history reports "No tags
- *      can describe HEAD"; the only tags are `backup/*` and `pre-rebase-*`. Releases
- *      here are cut from composer.json. A source of truth that is empty is not one.
- *
- *   2. The repository must be self-consistent BEFORE the tag exists. Everything this
- *      script governs -- the manifests, the supported-versions table, the status line
- *      -- has to be right in the commit that prepares the release, which is by
- *      definition a commit no release tag points at yet. Under tag-as-truth the
- *      enforced state of a release branch would be "still says the previous version",
- *      which is precisely the drift being removed.
- *
- *   3. Dropping the field makes the runtime answer worse, not better. `Version::full()`
- *      prefers `Composer\InstalledVersions::getPrettyVersion('pulsar/framework')` --
- *      the version Composer actually resolved -- and falls back to the constants only
- *      where the autoloader is absent. In an installed application that primary source
- *      is the tag, which is the honest answer. In a source checkout it is the root
- *      package, and the root package reports `1.0.0-rc.12` today ONLY because the
- *      field is there; without it Composer reports `dev-<branch>`, and the framework
- *      starts telling applications it is a branch name.
- *
- * So the field stays, and the hazard the warning names is closed from the other end: a
- * tag is VERIFIED against the field rather than trusted instead of it. When a
- * version-shaped tag points at HEAD it must equal composer.json's version, so the one
- * moment where the two can disagree -- the release commit -- is the one moment this
- * script compares them.
- *
- * ---------------------------------------------------------------------------------
- * WHAT AN EXTENSION VERSION MEANS
- *
- * docs/extension-versioning.md already states the rule and has since it was written:
- * core extensions are versioned IN LOCKSTEP with the framework, community extensions
- * independently. There was nothing to arbitrate between the three conventions found in
- * the tree -- the rule was written down and never enforced. This script enforces it:
- *
- *   - every bundled `pulsar.json` declares the framework's version as its own;
- *   - its `pulsar.min_version` is that same version, which is also the only value that
- *     is correct under both readings of `PulsarVersionConfig::isSatisfiedByCurrent()`
- *     (it compares against `Version::short()` today, so `1.0.0` satisfies it, and it
- *     would still hold if that were ever tightened to the full version);
- *   - a `requires`/`suggests` entry naming a `pulsar/*` sibling declares `>=` that same
- *     version, because bundled extensions ship together and a lower floor advertises a
- *     pairing that has never existed and was never tested;
- *   - a sibling named there must actually be one of the bundled extensions, and a
- *     `pulsar.json` may not carry a composer-style `require` key: `ExtensionManifest`
- *     reads neither, so both are dependency claims nothing enforces.
- *
- * ---------------------------------------------------------------------------------
- * WHY THE DOCUMENTATION SITES ARE A DECLARED MAP
- *
- * "Every mention of rc.11 is wrong" is false, and that is the whole difficulty. An ADR
- * narrating what happened at rc.11 is correct and must never move; a manifest
- * declaring rc.11 as its own version is wrong. No derivation can tell a sentence about
- * the present from a sentence about the past, so DECLARED_SITES records which
- * sentences are claims about the present -- file, pattern, and the form the sentence
- * spells the version in.
- *
- * A hand-written map is the thing this repository distrusts most, so it is falsifiable
- * in both directions:
- *
- *   - a site whose pattern matches nothing FAILS. The map cannot rot into silence by
- *     the sentence being reworded; somebody has to look at it again.
- *   - every remaining mention of a release-candidate tag that is not the current one is
- *     scanned for, and each must sit in a file recorded in NARRATED_FILES with a
- *     reason. A new file saying "the current release is <old>" is refused rather than
- *     joining the drift.
- *
- * Test expectations are deliberately NOT derived. tests/Unit/Core/VersionTest.php and
- * tests/E2E/BootPipelineTest.php pin the version as a literal, and those fail loudly on
- * a bump, which makes them checks rather than drift. This gate exists for the
- * declarations that stayed silent.
- *
- * ---------------------------------------------------------------------------------
- * Usage:
- *   php tools/version/sync-version.php                # derive every site
- *   php tools/version/sync-version.php --check        # exit 1 on any disagreement
- *   php tools/version/sync-version.php --root=PATH    # judge a fixture tree instead
- *
- * `--root` exists so this gate's own judgement can be tested against a tree that
- * disagrees on purpose, which the repository itself must never do. It follows the
- * precedent of --composer=/--workflow= on the parity gate and --index=/--baseline= on
- * the class-shape gate.
- *
- * Exit codes:
- *   0  every declared version agrees with composer.json
- *   1  something disagrees, or a declared site has gone missing
- *   2  the check could not be made -- unreadable file, unparseable version, no git,
- *      nothing found to check. Never a pass.
+ * Derives or verifies every statement of the version from the constants of src/Core/Version.php (ADR-0067,
+ * docs/extension-versioning.md). DECLARED_SITES lists the sentences about the present; one that no longer
+ * matches fails. Usage: [--check] [--root=PATH]. Exit codes: 0 agree, 1 disagree, 2 not checked.
  */
+
+use Composer\Semver\VersionParser;
+
+require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 
 const VERSION_GATE_COMPOSER = 'composer.json';
 const VERSION_GATE_CONSTANTS = 'src/Core/Version.php';
@@ -192,6 +87,11 @@ const VERSION_GATE_DECLARED_SITES = [
             'pattern' => '~^composer require pulsar/framework:\^(' . VERSION_GATE_TOKEN . ')$~m',
             'form' => VERSION_GATE_FORM_FULL,
             'claim' => 'the release candidate the pre-Packagist install command tells a reader to require',
+        ],
+        [
+            'pattern' => '~"versions": \{"pulsar/framework": "(' . VERSION_GATE_TOKEN . ')"\}~',
+            'form' => VERSION_GATE_FORM_FULL,
+            'claim' => 'the version the path repository in the install command gives the checkout',
         ],
     ],
     'docs/extension-versioning.md' => [
@@ -299,7 +199,7 @@ const VERSION_GATE_NARRATED_FILES = [
         . 'stopped being emitted on responses.',
     VERSION_GATE_CONSTANTS => 'illustrates the shape of the string `Version::full()` returns with `1.2.3-rc.4`, '
         . 'a version deliberately unlike any this project has made, so that the example cannot be read as the '
-        . 'answer. The constants themselves are derived above.',
+        . 'answer. The constants themselves are the source.',
     'tools/php/phpstan.neon' => 'explains that certain classes were deprecated in rc.11 and must stay under '
         . 'test until they are removed.',
     'tools/ci/assert-coverage-threshold.php' => 'documents the release each step of the coverage ramp is '
@@ -318,7 +218,7 @@ const VERSION_GATE_NARRATED_TREES = [
     'docs/adr/' => 'an ADR is a dated record of a decision, and ADR-0001 forbids rewriting one after the fact.',
     'tools/api/public-api.snapshot.json' => 'generated; every version in it is a `since` marker for when an '
         . 'API appeared.',
-    VERSION_GATE_SELF => 'this file argues from the versions that had drifted, and names them to do it.',
+    VERSION_GATE_SELF => 'this file names past versions in the reasons it gives for each path above.',
 ];
 
 /**
@@ -538,6 +438,37 @@ $options = version_gate_parse_arguments($rawArguments, $repositoryRoot);
 $check = $options['check'];
 $root = $options['root'];
 
+// -- The source: the four constants of src/Core/Version.php ---------------------------
+
+$constantsSource = version_gate_read($root . '/' . VERSION_GATE_CONSTANTS);
+$declaredParts = [];
+
+foreach ([
+    'MAJOR' => '~public const int MAJOR = (\d+);~',
+    'MINOR' => '~public const int MINOR = (\d+);~',
+    'PATCH' => '~public const int PATCH = (\d+);~',
+    'PRERELEASE_SUFFIX' => "~public const string PRERELEASE_SUFFIX = '((?:-[0-9A-Za-z.-]+)?)';~",
+] as $constant => $pattern) {
+    if (preg_match($pattern, $constantsSource, $match) !== 1) {
+        fwrite(STDERR, sprintf(
+            "version: %s declares no %s matching %s, so there is no version to derive anything from.\n"
+            . "Those constants are the single declaration of the version; see the header of %s.\n",
+            VERSION_GATE_CONSTANTS,
+            $constant,
+            $pattern,
+            VERSION_GATE_SELF,
+        ));
+
+        exit(2);
+    }
+
+    $declaredParts[$constant] = $match[1];
+}
+
+$suffix = $declaredParts['PRERELEASE_SUFFIX'];
+$version = $declaredParts['MAJOR'] . '.' . $declaredParts['MINOR'] . '.' . $declaredParts['PATCH'] . $suffix;
+$shortForm = $suffix === '' ? $version : substr($suffix, 1);
+
 $composerRaw = version_gate_read($root . '/' . VERSION_GATE_COMPOSER);
 
 try {
@@ -549,28 +480,6 @@ try {
     exit(2);
 }
 
-/** @var mixed $declared */
-$declared = $composer['version'] ?? null;
-$version = is_string($declared) ? $declared : '';
-
-if (preg_match('~^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$~', $version, $parts) !== 1) {
-    fwrite(STDERR, sprintf(
-        "version: composer.json declares '%s', which is not a semver string, so there is no source to\n"
-        . "derive anything from. That field is the source of truth for the whole repository; see the\n"
-        . "header of %s for why it is a field and not the git tag.\n",
-        $version,
-        VERSION_GATE_SELF,
-    ));
-
-    exit(2);
-}
-
-$major = (int) $parts[1];
-$minor = (int) $parts[2];
-$patch = (int) $parts[3];
-$suffix = $parts[4] ?? '';
-$shortForm = $suffix === '' ? $version : substr($suffix, 1);
-
 /** @var list<string> $findings the tree and the source disagree */
 $findings = [];
 /** @var list<string> $blocking findings no rewrite can repair, because each needs a decision */
@@ -581,56 +490,21 @@ $filesWithFindings = [];
 $rewrites = [];
 $sitesChecked = 0;
 
-// -- The compile-time fallback constants ------------------------------------------
-//
-// The runtime PRIMARY source stays Composer\InstalledVersions (see Version::full());
-// these are the fallback for an environment running without the Composer autoloader,
-// and they are generated so they cannot disagree with the field they fall back from.
+// -- composer.json states no version of its own ---------------------------------------
 
-$constantsPath = $root . '/' . VERSION_GATE_CONSTANTS;
-$constantsSource = version_gate_read($constantsPath);
-$constants = $constantsSource;
-
-$constantPatterns = [
-    '~public const int MAJOR = \d+;~' => "public const int MAJOR = {$major};",
-    '~public const int MINOR = \d+;~' => "public const int MINOR = {$minor};",
-    '~public const int PATCH = \d+;~' => "public const int PATCH = {$patch};",
-    "~public const string PRERELEASE_SUFFIX = '[^']*';~" => "public const string PRERELEASE_SUFFIX = '{$suffix}';",
-];
-
-foreach ($constantPatterns as $pattern => $replacement) {
-    if (preg_match($pattern, $constants) !== 1) {
-        fwrite(STDERR, sprintf(
-            "version: %s no longer declares a constant matching %s, so the fallback cannot be derived.\n"
-            . "Restore the constant or update this generator -- do not leave it unwritten.\n",
-            VERSION_GATE_CONSTANTS,
-            $pattern,
-        ));
-
-        exit(2);
-    }
-
-    $result = preg_replace($pattern, $replacement, $constants);
-
-    if (!is_string($result)) {
-        fwrite(STDERR, "version: failed to rewrite the constants (pattern: {$pattern}).\n");
-
-        exit(2);
-    }
-
-    $constants = $result;
-    ++$sitesChecked;
-}
-
-if ($constants !== $constantsSource) {
-    $findings[] = sprintf(
-        '%s: the compile-time fallback constants do not spell %s.',
+if (array_key_exists('version', $composer)) {
+    $copy = sprintf(
+        "%s: declares a `version`. The release is the git tag, verified against %s, and a field\n"
+        . '      beside it is a copy kept equal by hand. Remove the key, then run `composer update --lock`.',
+        VERSION_GATE_COMPOSER,
         VERSION_GATE_CONSTANTS,
-        $version,
     );
-    $filesWithFindings[VERSION_GATE_CONSTANTS] = true;
-    $rewrites[$constantsPath] = $constants;
+    $findings[] = $copy;
+    $blocking[] = $copy;
+    $filesWithFindings[VERSION_GATE_COMPOSER] = true;
 }
+
+++$sitesChecked;
 
 // -- Every sentence that claims which version this is ------------------------------
 
@@ -921,22 +795,32 @@ foreach ($manifests as $relative => $manifest) {
 $taggedHead = 0;
 
 foreach (version_gate_lines(version_gate_git($root, ['tag', '--points-at', 'HEAD'])[1]) as $tag) {
-    if (preg_match('~^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$~', trim($tag), $tagParts) !== 1) {
-        // backup/*, pre-rebase-* and friends name no release and claim no version.
+    $tag = trim($tag);
+
+    // A tag Composer reads as a version is a release Packagist would publish; the one
+    // accepted spelling is `v<version>`. Composer's own parser decides, not a pattern.
+    try {
+        $normalized = new VersionParser()->normalize($tag);
+    } catch (UnexpectedValueException) {
+        continue;
+    }
+
+    // `master`, `trunk` or `dev-*` normalise to branch versions: no release claims them.
+    if (str_starts_with($normalized, 'dev-') || str_ends_with($normalized, '-dev')) {
         continue;
     }
 
     ++$taggedHead;
     ++$sitesChecked;
 
-    if ($tagParts[1] !== $version) {
+    if ($tag !== 'v' . $version) {
         $mismatched = sprintf(
-            "tag %s points at HEAD while composer.json declares %s.\n"
-            . "      Packagist would publish this commit as %s and every consumer would resolve that,\n"
-            . '      while the tree, the manifests and Version::full() all say %s.',
-            trim($tag),
+            "tag %s points at HEAD while Version.php declares %s, so the release tag is v%s.\n"
+            . "      Packagist publishes the tag, and every consumer would resolve it while the tree,\n"
+            . '      the manifests and Version::full() say %s.',
+            $tag,
             $version,
-            $tagParts[1],
+            $version,
             $version,
         );
         $findings[] = $mismatched;
@@ -949,16 +833,17 @@ foreach (version_gate_lines(version_gate_git($root, ['tag', '--points-at', 'HEAD
 // The positive control comes first: if the search cannot see the repository it must say
 // so, rather than report a tree with nothing wrong in it.
 
+$controlText = "PRERELEASE_SUFFIX = '{$suffix}'";
 $control = version_gate_git($root, [
-    'grep', '-n', '-I', '--no-color', '--untracked', '-F', $version, '--', VERSION_GATE_COMPOSER,
+    'grep', '-n', '-I', '--no-color', '--untracked', '-F', $controlText, '--', VERSION_GATE_CONSTANTS,
 ]);
 
-if ($control[0] !== 0 || !str_contains($control[1], $version)) {
+if ($control[0] !== 0 || !str_contains($control[1], $controlText)) {
     fwrite(STDERR, sprintf(
         "version: the repository search cannot find %s in %s, the file it was just read from. The scan is\n"
         . "therefore looking at nothing, and its silence would mean nothing.\n",
-        $version,
-        VERSION_GATE_COMPOSER,
+        $controlText,
+        VERSION_GATE_CONSTANTS,
     ));
 
     exit(2);
@@ -1080,26 +965,19 @@ foreach (version_gate_lines($mentions) as $line) {
 
 // -- Verdict ------------------------------------------------------------------------
 //
-// There is deliberately no `if ($sitesChecked === 0) exit(2)` here. It was written first,
-// as the usual guard against a scan reporting a clean tree because it reached nothing --
-// and PHPStan proved it could never be true, the four constant patterns having already
-// exited 2 or counted. A guard that cannot fire is the very thing this repository refuses
-// to keep (ADR-0060), so it is gone rather than left standing to look reassuring. The two
-// guards that CAN fire do the work: an empty manifest enumeration exits 2, and the search
-// is made to find the current version in the file it was read from before its silence is
-// allowed to mean anything.
+// No `$sitesChecked === 0` guard: it could never fire (ADR-0060). An empty manifest
+// enumeration and a search blind to the constants file both exit 2 instead.
 
 if ($check) {
     if ($findings !== []) {
         fwrite(STDERR, sprintf(
-            "version: %d declared version(s) disagree with composer.json (%s).\n\n  - %s\n\n"
+            "version: %d declared version(s) disagree with %s (%s).\n\n  - %s\n\n"
             . "Run `composer version:sync` for the ones that can be derived; the rest name what to do.\n"
-            . "composer.json's `version` is the single source -- see the header of %s for why it is a\n"
-            . "field and not the git tag.\n\n",
+            . "The constants are the single source -- ADR-0067 says why it is not the git tag.\n\n",
             count($findings),
+            VERSION_GATE_CONSTANTS,
             $version,
             implode("\n  - ", $findings),
-            VERSION_GATE_SELF,
         ));
 
         exit(1);
@@ -1133,8 +1011,9 @@ if ($rewrites === []) {
     printf("version: nothing to derive; every declared version already says %s.\n", $version);
 } else {
     printf(
-        "version: derived %d file(s) from composer.json (%s). Run `pnpm format:fix` if a table changed width.\n",
+        "version: derived %d file(s) from %s (%s). Run `pnpm format:fix` if a table changed width.\n",
         count($rewrites),
+        VERSION_GATE_CONSTANTS,
         $version,
     );
 }

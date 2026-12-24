@@ -9,7 +9,26 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Core\Version;
 
+use function array_keys;
+use function bin2hex;
 use function dirname;
+use function fclose;
+use function file_get_contents;
+use function file_put_contents;
+use function implode;
+use function json_decode;
+use function mkdir;
+use function proc_close;
+use function proc_open;
+use function random_bytes;
+use function rmdir;
+use function stream_get_contents;
+use function sys_get_temp_dir;
+use function unlink;
+use function var_export;
+
+use const JSON_THROW_ON_ERROR;
+use const PHP_BINARY;
 
 #[CoversClass(Version::class)]
 final class VersionTest extends TestCase
@@ -51,56 +70,146 @@ final class VersionTest extends TestCase
     }
 
     /**
-     * The generated compile-time fallback (short + PRERELEASE_SUFFIX, used when
-     * Composer's InstalledVersions is unavailable) must equal composer.json's
-     * version. `composer version:sync` generates it; this pins the invariant in
-     * the suite so a manual edit to Version.php's constants — bypassing the
-     * generator — fails CI, not just the standalone version:check gate.
+     * The constants are the one declaration; a second one in composer.json is the
+     * copy that drifts. `composer version:check` refuses it too, outside the suite.
      */
     #[Test]
-    public function generatedFallbackConstantsMatchComposerJson(): void
+    public function composerJsonDeclaresNoVersion(): void
     {
-        $composerPath = dirname(__DIR__, 3) . '/composer.json';
-        $contents = file_get_contents($composerPath);
-        self::assertNotFalse($contents);
+        $manifest = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
 
-        /** @var array{version: string} $manifest */
-        $manifest = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
-
-        self::assertSame(
-            $manifest['version'],
-            Version::short() . Version::PRERELEASE_SUFFIX,
-            'Version.php constants drifted from composer.json. Run `composer version:sync`.',
-        );
+        self::assertIsArray($manifest);
+        self::assertArrayNotHasKey('version', $manifest, 'the release is the git tag, verified against Version.php');
     }
 
     /**
-     * `Version::PRERELEASE_SUFFIX` and `composer.json::version` are
-     * two hand-maintained copies of one string, and nothing in the
-     * build ties them together. This test is the guard: a PR that
-     * bumps one without the other fails CI before it can land.
-     * Reading composer.json from disk is fine here — it is checked
-     * in, frozen at test time, and off the hot path.
+     * In a checkout of the framework, Composer knows a branch name, not a release.
      */
     #[Test]
-    public function fullVersionMatchesComposerJson(): void
+    public function fullIsTheConstantsWhenTheFrameworkIsTheRootPackage(): void
     {
-        $composerPath = dirname(__DIR__, 3) . '/composer.json';
-        self::assertFileExists($composerPath);
+        self::assertSame('1.0.0-rc.12', self::fullWith('pulsar/framework', 'dev-main'));
+    }
 
-        $contents = file_get_contents($composerPath);
-        self::assertNotFalse($contents);
+    #[Test]
+    public function aDependencyReportsTheVersionComposerResolved(): void
+    {
+        self::assertSame('1.0.3', self::fullWith('acme/app', '1.0.3'));
+    }
 
-        /** @var array{version: string} $manifest */
-        $manifest = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
-        self::assertIsArray($manifest);
-        self::assertArrayHasKey('version', $manifest);
+    #[Test]
+    public function aTagSpelledWithVIsReportedWithoutIt(): void
+    {
+        self::assertSame('1.0.0', self::fullWith('acme/app', 'v1.0.0'));
+        self::assertSame('1.0.1', self::fullWith('acme/app', 'V1.0.1'));
+    }
 
-        self::assertSame(
-            $manifest['version'],
-            Version::full(),
-            'Version::PRERELEASE_SUFFIX drifted from composer.json::version. '
-            . 'Update both together.',
-        );
+    /**
+     * A plugin's own vendor autoloader, registered first, is not the project's root.
+     */
+    #[Test]
+    public function theDatasetListingTheFrameworkDecidesWhoIsRoot(): void
+    {
+        self::assertSame('1.0.3', self::fullAcross([['acme/plugin', null], ['acme/app', '1.0.3']]));
+        self::assertSame('1.0.0-rc.12', self::fullAcross([['acme/plugin', null], ['pulsar/framework', 'dev-main']]));
+    }
+
+    /**
+     * Another vendor tree may install another copy; the one this code was loaded from answers.
+     */
+    #[Test]
+    public function theCopyThisCodeIsLoadedFromAnswers(): void
+    {
+        self::assertSame('1.0.3', self::fullAcross([['acme/tool', '2.0.0', sys_get_temp_dir()], ['acme/app', '1.0.3']]));
+    }
+
+    /**
+     * Without an install path a dataset cannot say which copy it installed, so it answers for none.
+     */
+    #[Test]
+    public function aDatasetWithoutAnInstallPathAnswersForNoCopy(): void
+    {
+        self::assertSame('1.0.0-rc.12', self::fullAcross([['acme/app', '9.9.9', '']]));
+    }
+
+    /**
+     * A branch install reports the branch, as Composer resolved it.
+     */
+    #[Test]
+    public function aBranchInstallReportsTheBranch(): void
+    {
+        self::assertSame('dev-main', self::fullWith('acme/app', 'dev-main'));
+    }
+
+    /**
+     * `Version::full()` in a child loading InstalledVersions alone: with Composer's
+     * ClassLoader present, it re-reads the real installed.php over any fixture.
+     */
+    private static function fullWith(string $rootName, string $frameworkVersion): string
+    {
+        return self::fullAcross([[$rootName, $frameworkVersion]]);
+    }
+
+    /**
+     * `Version::full()` with one registered autoloader per dataset, in order; each
+     * dataset is a root package name, the framework version it lists, if any, and
+     * where it installed the framework (this checkout by default).
+     *
+     * @param list<array{0: string, 1: string|null, 2?: string}> $datasets
+     */
+    private static function fullAcross(array $datasets): string
+    {
+        $root = dirname(__DIR__, 3);
+        $base = sys_get_temp_dir() . '/pulsar-version-' . bin2hex(random_bytes(6));
+        $loaders = [];
+
+        foreach ($datasets as $index => $dataset) {
+            [$rootName, $frameworkVersion] = $dataset;
+            $vendor = $base . '/' . $index . '/vendor';
+            mkdir($vendor . '/composer', 0o700, true);
+            $entry = ['pretty_version' => $frameworkVersion, 'version' => $frameworkVersion, 'reference' => null, 'type' => 'library', 'install_path' => $dataset[2] ?? $root, 'aliases' => [], 'dev_requirement' => false];
+
+            // '' plants a dataset with no install_path at all, as older Composer wrote them.
+            if (($dataset[2] ?? null) === '') {
+                unset($entry['install_path']);
+            }
+
+            $versions = $frameworkVersion === null ? [] : ['pulsar/framework' => $entry];
+            file_put_contents($vendor . '/composer/installed.php', '<?php return ' . var_export([
+                'root' => ['name' => $rootName, 'pretty_version' => 'dev-main', 'version' => 'dev-main', 'reference' => null, 'type' => 'project', 'install_path' => $root, 'aliases' => [], 'dev' => true],
+                'versions' => $versions,
+            ], true) . ';');
+            $loaders[$vendor] = null;
+        }
+
+        // A stand-in ClassLoader reporting the planted vendor directories as registered.
+        $script = implode("\n", [
+            'namespace Composer\Autoload { final class ClassLoader { public static function getRegisteredLoaders(): array { return ' . var_export($loaders, true) . '; } } }',
+            'namespace { require ' . var_export($root . '/vendor/composer/InstalledVersions.php', true) . ';',
+            'require ' . var_export($root . '/src/Core/Version.php', true) . ';',
+            'echo Pulsar\Core\Version::full(); }',
+        ]);
+
+        // argv form: no shell, so the script is passed byte for byte on every platform.
+        $process = proc_open([PHP_BINARY, '-r', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $stdout = (string) stream_get_contents($pipes[1]);
+        $stderr = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $status = proc_close($process);
+
+        foreach (array_keys($loaders) as $vendor) {
+            unlink($vendor . '/composer/installed.php');
+            rmdir($vendor . '/composer');
+            rmdir($vendor);
+            rmdir(dirname($vendor));
+        }
+
+        rmdir($base);
+
+        self::assertSame(0, $status, $stdout . $stderr);
+
+        return $stdout;
     }
 }

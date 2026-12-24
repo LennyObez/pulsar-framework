@@ -69,14 +69,14 @@ that `pulsar init` writes is already set up for:
 
 ```bash
 git clone https://github.com/LennyObez/pulsar-framework.git ../pulsar-framework
-composer config repositories.pulsar path ../pulsar-framework
+composer config repositories.pulsar '{"type": "path", "url": "../pulsar-framework", "options": {"versions": {"pulsar/framework": "1.0.0-rc.12"}}}'
 composer require pulsar/framework:^1.0.0-rc.12
 ```
 
-A path repository reads the framework's own `composer.json`, so the release
-candidate's version is there for a constraint to match, and Composer symlinks the
-checkout instead of copying it. The constraint carries its own stability flag, so
-the project needs no `minimum-stability` relaxation.
+The framework's `composer.json` declares no version, as a package published from git
+should not, so the path repository states the one the checkout is, and Composer
+symlinks the checkout instead of copying it. The constraint carries its own stability
+flag, so the project needs no `minimum-stability` relaxation.
 
 Or straight from the repository, with no checkout of your own:
 
@@ -85,9 +85,8 @@ composer config repositories.pulsar vcs https://github.com/LennyObez/pulsar-fram
 composer require pulsar/framework:dev-main
 ```
 
-Note the branch name rather than a version, and do not substitute one. Releases
-here are cut from `composer.json` and the history carries no release tags yet, so
-a VCS repository offers `dev-<branch>` and nothing else — a versioned constraint
+Note the branch name rather than a version, and do not substitute one. The release
+is the git tag and the history carries none yet, so a VCS repository offers `dev-<branch>` and nothing else — a versioned constraint
 has nothing to resolve against until `1.0.0` is tagged. `dev-main` is the most
 recently released line.
 
@@ -152,7 +151,7 @@ the `1.0.0` tag, so the install step above cannot resolve it on its own:
 ```bash
 php vendor/bin/pulsar init my-project
 cd my-project
-composer config repositories.pulsar path ../../pulsar-framework
+composer config repositories.pulsar '{"type": "path", "url": "../../pulsar-framework", "options": {"versions": {"pulsar/framework": "1.0.0-rc.12"}}}'
 composer install
 ```
 
@@ -166,9 +165,8 @@ load-bearing. A VCS repository derives its versions from tags, this history
 carries none yet, so `composer install` refuses the generated constraint with
 `Root composer.json requires pulsar/framework ^1.0.0-rc.12, found
 pulsar/framework[dev-main, ...] but it does not match the constraint`. A path
-repository reads the checkout's own `composer.json`, where the release candidate's
-version is declared, so the constraint resolves. Use the VCS form only with the
-`dev-main` constraint given above.
+repository takes the version its `options.versions` states, so the constraint
+resolves. Use the VCS form only with the `dev-main` constraint given above.
 
 Once the tag is published, the extra line goes away and the three-step form above
 is the whole of it.

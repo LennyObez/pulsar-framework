@@ -5,6 +5,13 @@
 Accepted. Governs every file in this repository that states which release this is, and the
 `version` field of every bundled extension manifest.
 
+> **Amendment (1.0.0-rc.12).** The source moved from `composer.json`'s `version` field to
+> the four constants of `src/Core/Version.php`, and the field is removed: Composer advises
+> none in a package published from git, and the constants already say the version before a
+> tag exists. `composer version:check` refuses the field's return and verifies a release
+> tag against the constants. The sections below on the field are the record of the earlier
+> decision.
+
 Applies [ADR-0060](0060-a-check-never-observed-to-fail-is-indistinguishable-from-no-check.md)
 to the version: the gate this ADR introduces has a negative test, and the reason it needed
 one is that its predecessor checked a single file and was green while everything around it
@@ -221,7 +228,7 @@ separately, which is the intended coupling.
 
 ## Links
 
-- `tools/version/sync-version.php` — the gate, with the argument for the field and the maps
+- `tools/version/sync-version.php` — the gate and its maps
 - `tests/Unit/Tooling/VersionConsistencyGateTest.php` — the planted defects and the observed
   refusals
 - [`docs/extension-versioning.md`](../extension-versioning.md) — the lockstep rule this ADR

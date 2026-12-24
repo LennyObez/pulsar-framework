@@ -33,6 +33,18 @@ jobs:
       # requests, and this vendor/ tree is what the signed SBOM describes.
       - run: composer install --no-interaction --no-progress --ignore-platform-reqs
 
+      # The signed SBOM names the version Version.php declares, so the published tag must be it.
+      - name: The release tag is the version src/Core/Version.php declares
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          composer version:check
+          declared="v$(php -r 'require "vendor/autoload.php"; echo Pulsar\Core\Version::full();')"
+          if [ "$RELEASE_TAG" != "$declared" ]; then
+            echo "::error::release tag $RELEASE_TAG is not $declared"
+            exit 1
+          fi
+
       - name: Generate SBOM
         run: php tools/sbom/generate-sbom.php --output=sbom.cdx.json
 

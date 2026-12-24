@@ -316,10 +316,10 @@ const REVIEWED = [
                 . 'The gate reads the tree through git rather than walking it because the walk '
                 . 'would have to re-implement .gitignore; see the docblock on '
                 . 'version_gate_git(). Every argv element is a literal written in this file '
-                . 'except the repository root and the version string, and both are separate '
+                . 'except the repository root and the version suffix, and both are separate '
                 . 'elements: the root comes from the developer\'s own --root= option, and the '
-                . 'version is read out of composer.json and passed to `git grep -F` as a fixed '
-                . 'string, never as a pattern. Developer and CI command, not request-reachable.',
+                . 'suffix is read out of src/Core/Version.php and passed to `git grep -F` as a '
+                . 'fixed string, never as a pattern. Developer and CI command, not request-reachable.',
         ],
     ],
 
@@ -391,6 +391,14 @@ const REVIEWED = [
                 . 'form; every element is a literal or the temporary path this class created, and '
                 . 'identity and signing are pinned with -c so the result does not depend on the '
                 . 'developer\'s git configuration.',
+        ],
+    ],
+    'tests/Unit/Core/VersionTest.php' => [
+        'process-spawn' => [
+            'count' => 1,
+            'reason' => 'Runs Version::full() in a child PHP that loads InstalledVersions over planted '
+                . 'installed.php fixtures, which the parent cannot do while Composer\'s ClassLoader is '
+                . 'loaded. Array form, [PHP_BINARY, -r, <script written by the test>].',
         ],
     ],
     'tests/Unit/Tooling/MemoryBudgetGateTest.php' => [

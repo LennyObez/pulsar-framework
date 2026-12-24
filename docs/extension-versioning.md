@@ -39,8 +39,8 @@ This rule used to be advice, and advice is what it behaved like: at one point 26
 manifests sat at `1.0.0-rc.11`, seven declared `1.0.0` — a release the framework has not
 made — and one was still at `0.2.0`, all while the framework was at `1.0.0-rc.12`.
 
-`composer version:check` now derives every bundled manifest from `composer.json`'s
-`version` and refuses a tree where any of them disagrees. It covers the manifest's own
+`composer version:check` now derives every bundled manifest from the constants in
+`src/Core/Version.php` and refuses a tree where any of them disagrees. It covers the manifest's own
 `version`, its `pulsar.min_version`, and any `requires` / `suggests` entry naming a
 `pulsar/*` sibling — bundled extensions ship together, so a floor naming an older release
 advertises a pairing that never existed. `composer version:sync` writes the derived values

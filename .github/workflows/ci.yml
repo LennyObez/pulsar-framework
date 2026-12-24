@@ -59,19 +59,9 @@ jobs:
       - name: Local gate and CI gate are the same gate
         run: composer qa:parity
 
-      # Assert that every declared version in the repository agrees with
-      # composer.json: the Pulsar\Core\Version constants, all 34 bundled extension
-      # manifests, the supported-versions table in SECURITY.md, the README status
-      # line, the issue template's version dropdown, and every other sentence that
-      # states which release this is. It also refuses a release tag on HEAD naming a
-      # version composer.json does not.
-      #
-      # It used to assert only the constants, and everything it did not cover drifted
-      # for a whole release: SECURITY.md told reporters that fixes went to rc.11 while
-      # the current release was rc.12. See tools/version/sync-version.php for what is
-      # derived, what is merely narrated, and why composer.json keeps a `version`
-      # field rather than deferring to the git tag.
-      - name: Every declared version agrees with composer.json
+      # Every declared version agrees with the Pulsar\Core\Version constants, composer.json carries none,
+      # and a release tag on HEAD names the same one. tools/version/sync-version.php says what is derived.
+      - name: Every declared version agrees with src/Core/Version.php
         run: composer version:check
 
       # docs/adr/README.md is generated from the records themselves, and the
