@@ -16,33 +16,17 @@ use function str_replace;
 use const PHP_BINARY;
 
 /**
- * Watches the base-path anchor leak, and watches the extension stop it.
- *
- * The defect this guards against is a suite that lies about which tests pass.
- * `tools/php/bootstrap.php` anchors PULSAR_BASE_PATH at the repository root for
- * the whole run; one test clearing it and not putting it back left the process
- * unanchored, and the next `Kernel::boot()` claimed the variable for whatever
- * config directory it happened to be given. Nine tests in a different suite then
- * failed on a path none of them chose, and every file involved passed in
- * isolation. A leak with that shape cannot be caught by testing any one of the
- * files it runs through.
- *
- * So it is reproduced whole, in a child PHPUnit process, over two planted test
- * classes: one that clears the variable the way the real one did, and one that
- * asserts the anchor is still where the run started. The pair is run twice
- * against the same files — once with the extension registered and once without —
- * because a check that only ever sees the fixed configuration cannot distinguish
- * the fix from the fixture.
- *
- * The child is a real PHPUnit run (`vendor/phpunit/phpunit/phpunit`), not an
- * in-process simulation of one: the property being verified is WHEN PHPUnit emits
- * `PreparationStarted` relative to `setUp()` and `tearDown()` — PHPUnit's own
- * behaviour, which this repository does not get to assert about itself.
+ * Reproduces the base-path leak in a real child PHPUnit run, with and without the
+ * guard: what is verified is when PHPUnit emits its events relative to
+ * `setUpBeforeClass()`, `setUp()` and `tearDown()`.
  */
 #[CoversNothing]
 final class RestoresBasePathAnchorExtensionTest extends TestCase
 {
     use PlantsDefectsForGates;
+
+    /** The planted guard that restores before each test only. */
+    private const string PREPARATION_ONLY = 'PlantedPreparationOnlyAnchorExtension';
 
     protected function tearDown(): void
     {
@@ -53,58 +37,99 @@ final class RestoresBasePathAnchorExtensionTest extends TestCase
     public function aTestThatClearsTheAnchorTakesTheNextTestDownWithIt(): void
     {
         $tree = $this->plantTree('base-path-leak');
-        $this->plantThePair($tree);
+        $this->plantTheTests($tree);
 
-        [$status, $stdout, $stderr] = $this->runCommand([
-            PHP_BINARY,
-            $this->repositoryRoot() . '/vendor/phpunit/phpunit/phpunit',
-            '-c',
-            $this->plantConfiguration($tree, 'unguarded.xml', withExtension: false),
-        ]);
+        [$status, $output] = $this->runChild($this->plantConfiguration($tree, 'unguarded.xml', null, ['ClearsTheAnchorTest', 'ObservesTheAnchorTest']));
 
         self::assertNotSame(
             0,
             $status,
             "A test cleared PULSAR_BASE_PATH and the test after it still saw the run's anchor,\n"
-            . "so nothing here reproduced the leak and the pass below proves nothing.\n\n"
-            . $stdout . $stderr,
+            . "so nothing here reproduced the leak and the passes below prove nothing.\n\n" . $output,
         );
-        self::assertStringContainsString(
-            'the anchor this run started with is gone',
-            $stdout . $stderr,
-            'the child failed for some reason other than the leak: ' . $stdout . $stderr,
-        );
+        self::assertStringContainsString('the anchor this run started with is gone', $output, 'the child failed for another reason: ' . $output);
     }
 
     #[Test]
     public function theExtensionPutsTheAnchorBackBeforeTheNextTestPrepares(): void
     {
         $tree = $this->plantTree('base-path-restored');
-        $this->plantThePair($tree);
+        $this->plantTheTests($tree);
 
-        [$status, $stdout, $stderr] = $this->runCommand([
-            PHP_BINARY,
-            $this->repositoryRoot() . '/vendor/phpunit/phpunit/phpunit',
-            '-c',
-            $this->plantConfiguration($tree, 'guarded.xml', withExtension: true),
-        ]);
+        [$status, $output] = $this->runChild($this->plantConfiguration(
+            $tree,
+            'guarded.xml',
+            RestoresBasePathAnchorExtension::class,
+            ['ClearsTheAnchorTest', 'ObservesTheAnchorBeforeClassTest', 'ObservesTheAnchorTest'],
+        ));
 
         self::assertSame(
             0,
             $status,
-            "With the extension registered, a test that clears PULSAR_BASE_PATH must not be able\n"
-            . "to decide where the next test resolves its paths.\n\n" . $stdout . $stderr,
+            "With the extension registered, a test that clears PULSAR_BASE_PATH must not decide\n"
+            . "where the next suite or test resolves its paths.\n\n" . $output,
         );
     }
 
     /**
-     * The leak and the observation, as two test classes the child runs in order.
-     *
-     * They are written at runtime into a directory outside every scan path, for the
-     * reason {@see PlantsDefectsForGates} gives: a committed fixture that clears a
-     * process global would be a fixture the real suite runs.
+     * Restoring before `setUp()` alone leaves `setUpBeforeClass()` of the next
+     * class reading whatever the previous class left behind.
      */
-    private function plantThePair(string $tree): void
+    #[Test]
+    public function aGuardThatWaitsForTheFirstTestLeavesSetUpBeforeClassExposed(): void
+    {
+        $tree = $this->plantTree('base-path-before-class');
+        $this->plantTheTests($tree);
+
+        [$status, $output] = $this->runChild($this->plantConfiguration(
+            $tree,
+            'preparation-only.xml',
+            self::PREPARATION_ONLY,
+            ['ClearsTheAnchorTest', 'ObservesTheAnchorBeforeClassTest'],
+        ));
+
+        self::assertNotSame(0, $status, "The before-class read saw the anchor without a suite-level restore.\n\n" . $output);
+        self::assertStringContainsString('gone before setUpBeforeClass', $output, 'the child failed for another reason: ' . $output);
+    }
+
+    /**
+     * Restoring once per class leaves the next test of the same class exposed; the
+     * extension restores before each test too.
+     */
+    #[Test]
+    public function aGuardThatRestoresOncePerClassLeavesTheNextTestExposed(): void
+    {
+        $tree = $this->plantTree('base-path-same-class');
+        $this->plantTheTests($tree);
+
+        [$suiteOnly, $output] = $this->runChild($this->plantConfiguration($tree, 'suite-only.xml', 'PlantedSuiteOnlyAnchorExtension', ['ClearsThenObservesInOneClassTest']));
+        self::assertNotSame(0, $suiteOnly, "A per-class restore kept the anchor for the next test of the class.\n\n" . $output);
+        self::assertStringContainsString('gone for the next test of the same class', $output, 'the child failed for another reason: ' . $output);
+
+        [$guarded, $output] = $this->runChild($this->plantConfiguration($tree, 'guarded-same-class.xml', RestoresBasePathAnchorExtension::class, ['ClearsThenObservesInOneClassTest']));
+        self::assertSame(0, $guarded, "The extension let a test take the anchor from the next test of its class.\n\n" . $output);
+    }
+
+    /**
+     * @return array{int, string}
+     */
+    private function runChild(string $configuration): array
+    {
+        [$status, $stdout, $stderr] = $this->runCommand([
+            PHP_BINARY,
+            $this->repositoryRoot() . '/vendor/phpunit/phpunit/phpunit',
+            '-c',
+            $configuration,
+        ]);
+
+        return [$status, $stdout . $stderr];
+    }
+
+    /**
+     * The planted classes and the before-test-only guard, written at runtime: a
+     * committed fixture that clears a process global would run in the real suite.
+     */
+    private function plantTheTests(string $tree): void
     {
         $this->plantFile($tree, 'ClearsTheAnchorTest.php', <<<'PHP'
             <?php
@@ -115,14 +140,34 @@ final class RestoresBasePathAnchorExtensionTest extends TestCase
             {
                 protected function tearDown(): void
                 {
-                    // Exactly what EnvHelperTest::tearDown() used to do: clear a variable
-                    // the bootstrap owns, on the way out, and stop there.
+                    // Clears a variable the bootstrap owns, on the way out, and stops there.
                     putenv('PULSAR_BASE_PATH');
                 }
 
                 public function testItClearsTheAnchorOnTheWayOut(): void
                 {
                     self::assertTrue(true);
+                }
+            }
+            PHP);
+
+        $this->plantFile($tree, 'ObservesTheAnchorBeforeClassTest.php', <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            final class ObservesTheAnchorBeforeClassTest extends PHPUnit\Framework\TestCase
+            {
+                private static false|string $seen = false;
+
+                public static function setUpBeforeClass(): void
+                {
+                    self::$seen = getenv('PULSAR_BASE_PATH');
+                }
+
+                public function testTheAnchorWasThereBeforeTheClassSetUp(): void
+                {
+                    self::assertNotFalse(self::$seen, 'the anchor was gone before setUpBeforeClass');
                 }
             }
             PHP);
@@ -139,45 +184,122 @@ final class RestoresBasePathAnchorExtensionTest extends TestCase
                     self::assertNotFalse(
                         getenv('PULSAR_BASE_PATH'),
                         'the anchor this run started with is gone: the previous test cleared it and '
-                        . 'nothing put it back, so every path helper from here on resolves against '
-                        . 'the process CWD or against whatever the next kernel boot decides',
+                        . 'nothing put it back',
                     );
+                }
+            }
+            PHP);
+
+        $this->plantFile($tree, self::PREPARATION_ONLY . '.php', <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            final class PlantedPreparationOnlyAnchorExtension implements PHPUnit\Runner\Extension\Extension
+            {
+                public function bootstrap(
+                    PHPUnit\TextUI\Configuration\Configuration $configuration,
+                    PHPUnit\Runner\Extension\Facade $facade,
+                    PHPUnit\Runner\Extension\ParameterCollection $parameters,
+                ): void {
+                    $facade->registerSubscriber(
+                        new class (getenv('PULSAR_BASE_PATH')) implements PHPUnit\Event\Test\PreparationStartedSubscriber {
+                            public function __construct(private readonly false|string $anchor) {}
+
+                            public function notify(PHPUnit\Event\Test\PreparationStarted $event): void
+                            {
+                                Pulsar\Tests\Runner\RestoresBasePathAnchorExtension::restore($this->anchor);
+                            }
+                        },
+                    );
+                }
+            }
+
+            final class PlantedSuiteOnlyAnchorExtension implements PHPUnit\Runner\Extension\Extension
+            {
+                public function bootstrap(
+                    PHPUnit\TextUI\Configuration\Configuration $configuration,
+                    PHPUnit\Runner\Extension\Facade $facade,
+                    PHPUnit\Runner\Extension\ParameterCollection $parameters,
+                ): void {
+                    $facade->registerSubscriber(
+                        new class (getenv('PULSAR_BASE_PATH')) implements PHPUnit\Event\TestSuite\StartedSubscriber {
+                            public function __construct(private readonly false|string $anchor) {}
+
+                            public function notify(PHPUnit\Event\TestSuite\Started $event): void
+                            {
+                                Pulsar\Tests\Runner\RestoresBasePathAnchorExtension::restore($this->anchor);
+                            }
+                        },
+                    );
+                }
+            }
+            PHP);
+
+        $this->plantFile($tree, 'ClearsThenObservesInOneClassTest.php', <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            final class ClearsThenObservesInOneClassTest extends PHPUnit\Framework\TestCase
+            {
+                private static bool $cleared = false;
+
+                protected function tearDown(): void
+                {
+                    if (!self::$cleared) {
+                        self::$cleared = true;
+                        putenv('PULSAR_BASE_PATH');
+                    }
+                }
+
+                public function testAClearsTheAnchorOnTheWayOut(): void
+                {
+                    self::assertTrue(true);
+                }
+
+                public function testBStillSeesTheAnchor(): void
+                {
+                    self::assertNotFalse(getenv('PULSAR_BASE_PATH'), 'the anchor was gone for the next test of the same class');
                 }
             }
             PHP);
     }
 
     /**
-     * A child configuration that runs the pair in order, with or without the extension.
+     * A child configuration running the named classes in order, with absolute paths
+     * because PHPUnit resolves relative ones against the planted file.
      *
-     * Absolute paths throughout: PHPUnit resolves a configuration's relative paths
-     * against the configuration file, which lives in the planted tree and not in the
-     * repository.
+     * @param list<string> $classes
      */
-    private function plantConfiguration(string $tree, string $name, bool $withExtension): string
+    private function plantConfiguration(string $tree, string $name, ?string $extension, array $classes): string
     {
         $root = str_replace('\\', '/', $this->repositoryRoot());
         $planted = str_replace('\\', '/', $tree);
 
-        $extensions = $withExtension
-            ? '<extensions><bootstrap class="' . RestoresBasePathAnchorExtension::class . '"/></extensions>'
-            : '';
+        $bootstrap = $this->plantFile($tree, 'bootstrap.php', sprintf(
+            "<?php\n\nrequire '%s/tools/php/bootstrap.php';\nrequire '%s/%s.php';\n",
+            $root,
+            $planted,
+            self::PREPARATION_ONLY,
+        ));
+
+        $files = '';
+
+        foreach ($classes as $class) {
+            $files .= sprintf("        <file>%s/%s.php</file>\n", $planted, $class);
+        }
 
         return $this->plantFile($tree, $name, sprintf(
             '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
-            . '<phpunit bootstrap="%s/tools/php/bootstrap.php" cacheDirectory="%s/.cache"'
-            . ' colors="false" executionOrder="default">' . "\n"
-            . '    <testsuites><testsuite name="Planted">' . "\n"
-            . '        <file>%s/ClearsTheAnchorTest.php</file>' . "\n"
-            . '        <file>%s/ObservesTheAnchorTest.php</file>' . "\n"
-            . '    </testsuite></testsuites>' . "\n"
-            . '    %s' . "\n"
-            . '</phpunit>' . "\n",
-            $root,
+            . '<phpunit bootstrap="%s" cacheDirectory="%s/.cache" colors="false" executionOrder="default">' . "\n"
+            . "    <testsuites><testsuite name=\"Planted\">\n%s    </testsuite></testsuites>\n"
+            . "    %s\n"
+            . "</phpunit>\n",
+            str_replace('\\', '/', $bootstrap),
             $planted,
-            $planted,
-            $planted,
-            $extensions,
+            $files,
+            $extension === null ? '' : '<extensions><bootstrap class="' . $extension . '"/></extensions>',
         ));
     }
 }

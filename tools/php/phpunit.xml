@@ -80,11 +80,8 @@
     <extensions>
         <bootstrap class="Pulsar\Tests\Runner\ResetActiveEnvironmentExtension"/>
         <!--
-            Restores the PULSAR_BASE_PATH the run started with before every test.
-            The bootstrap script above anchors it once; a single test clearing it
-            handed the next kernel boot the right to re-point the whole process at
-            a fixture project, which killed nine tests in another suite that were
-            green in isolation. See the class docblock.
+            Restores the PULSAR_BASE_PATH the bootstrap anchored before every suite and
+            every test, so no test decides where the next one resolves its paths.
         -->
         <bootstrap class="Pulsar\Tests\Runner\RestoresBasePathAnchorExtension"/>
         <!--

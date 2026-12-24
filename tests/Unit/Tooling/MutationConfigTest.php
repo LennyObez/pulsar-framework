@@ -8,6 +8,7 @@ use DOMDocument;
 use DOMElement;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Pulsar\Tests\Runner\RestoresBasePathAnchorExtension;
 
 use function dirname;
 use function file_get_contents;
@@ -67,6 +68,20 @@ final class MutationConfigTest extends TestCase
         self::assertSame(
             $this->extensionClasses(self::SHARED),
             $this->extensionClasses(self::MUTATION),
+        );
+    }
+
+    /**
+     * The extension's own test plants its configuration, so only this reads the real
+     * one; the equality above carries it to the mutation configuration.
+     */
+    #[Test]
+    public function theBasePathAnchorIsRestoredByTheSharedConfiguration(): void
+    {
+        self::assertContains(
+            RestoresBasePathAnchorExtension::class,
+            $this->extensionClasses(self::SHARED),
+            'without it, a test that clears PULSAR_BASE_PATH decides where every later test resolves its paths',
         );
     }
 

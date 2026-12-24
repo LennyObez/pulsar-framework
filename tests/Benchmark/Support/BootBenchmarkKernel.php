@@ -61,12 +61,9 @@ final class BootBenchmarkKernel
      * Because the value does not stay here. When PULSAR_BASE_PATH is unset — which
      * is the whole point of the anchoring above — the kernel EXPORTS the parent of
      * this path into the process environment, and a literal `Support/../Fixtures`
-     * exports a root with `..` still in it. `MaintenanceMode` and
-     * `WritablePathGuard` both refuse a storage path containing `..`, so every
-     * later boot in the same process dies on a traversal nobody wrote. That is not
-     * hypothetical: it took out nine tests of `BundledExtensionContractTest`, which
-     * runs in a different suite, has nothing to do with benchmarks, and passed on
-     * its own the whole time.
+     * exports a root with `..` still in it. `MaintenanceMode` refuses a storage
+     * path containing `..`, so every later boot in the same process would die on a
+     * traversal nobody wrote, in suites unrelated to benchmarks.
      *
      * @throws RuntimeException when the fixture project is missing, because a
      *                          benchmark with no project to boot measures nothing

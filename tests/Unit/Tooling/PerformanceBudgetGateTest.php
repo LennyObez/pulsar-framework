@@ -127,10 +127,8 @@ final class PerformanceBudgetGateTest extends TestCase
     }
 
     /**
-     * Budgets are timed on a monotonic clock, so a wall-clock step cannot skew one.
-     *
-     * The fixture inspects the script that calls it; the stock executor, planted
-     * back, must be refused by the same fixture.
+     * Budgets are timed on a monotonic clock; the stock executor, planted back, must be
+     * refused by the same fixture.
      */
     #[Test]
     public function itTimesSubjectsOnAMonotonicClock(): void
@@ -205,22 +203,8 @@ final class PerformanceBudgetGateTest extends TestCase
     }
 
     /**
-     * The fixture path the benchmarks hand the kernel must be one the kernel can export.
-     *
-     * `Kernel::boot()` takes ownership of PULSAR_BASE_PATH whenever nothing else has
-     * set it, exporting the parent of the config directory it was given — into the
-     * PROCESS, for everything that runs afterwards. So the spelling of this path is
-     * not private to the benchmark: written as `__DIR__ . '/../Fixtures/BootProject/config'`
-     * it exported a project root with a `..` segment still in it, and
-     * `MaintenanceMode` and `WritablePathGuard` both refuse a storage path containing
-     * one. Nine tests of `BundledExtensionContractTest` — a different suite, nothing
-     * to do with benchmarks, green in isolation — died on it, reporting a path that
-     * appears in no source file.
-     *
-     * `RestoresBasePathAnchorExtension` now stops the anchor going missing in the
-     * first place, and `Kernel::anchorBasePath()` resolves what it exports. This is
-     * the third lock: the value handed in is already the resolved one, so none of the
-     * above is being relied on to hold.
+     * The fixture path the benchmarks hand the kernel is already resolved: `Kernel::boot()` exports its
+     * parent as PULSAR_BASE_PATH for the whole process, and `MaintenanceMode` refuses a path with `..`.
      */
     #[Test]
     public function theBenchmarkFixturePathIsResolvedBeforeAnyKernelCanExportIt(): void

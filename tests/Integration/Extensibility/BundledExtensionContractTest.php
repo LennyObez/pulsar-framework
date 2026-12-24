@@ -35,6 +35,7 @@ use Throwable;
 
 use function array_keys;
 use function array_map;
+use function base_path;
 use function bin2hex;
 use function class_exists;
 use function dirname;
@@ -57,6 +58,7 @@ use function str_contains;
 use function str_replace;
 use function str_starts_with;
 use function trim;
+use function var_export;
 
 use const DIRECTORY_SEPARATOR;
 
@@ -174,6 +176,18 @@ final class BundledExtensionContractTest extends TestCase
     protected function setUp(): void
     {
         $this->repositoryRoot = dirname(__DIR__, 3);
+
+        // The kernel writes var/framework under base_path(); booting this
+        // repository's extensions against another root would write there.
+        self::assertSame(
+            realpath($this->repositoryRoot),
+            realpath(base_path()),
+            sprintf(
+                'The path helpers resolve outside the repository whose config and extensions this test boots, '
+                . 'so the kernel would write var/framework into another project (PULSAR_BASE_PATH=%s).',
+                var_export(getenv('PULSAR_BASE_PATH'), true),
+            ),
+        );
 
         // `pulsar/cms` derives its preview-link, API-key-pepper and fingerprint
         // subkeys from the master key and refuses to finish registering without

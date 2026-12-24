@@ -125,20 +125,8 @@ final class CachedBootTest extends TestCase
     }
 
     /**
-     * The exported anchor must be a resolved path, not the caller's spelling of one.
-     *
-     * `dirname()` hands back whatever it was given, so a config path written with a
-     * parent segment in it — `<root>/src/../config`, which is how a fixture laid
-     * out relative to a helper file spells itself — used to export
-     * `<root>/src/..` as the project root. Every path built on it then carried the
-     * `..`, and both `MaintenanceMode` and `WritablePathGuard` refuse a storage path
-     * containing one: the process poisoned itself with a traversal nobody wrote.
-     *
-     * That is not a hypothetical spelling. `tests/Benchmark/Support/BootBenchmarkKernel`
-     * pointed at `__DIR__ . '/../Fixtures/BootProject/config'`, and the first kernel
-     * booted from it after any test had cleared PULSAR_BASE_PATH took nine tests of
-     * `BundledExtensionContractTest` down with it, in a different suite, with a
-     * message naming a path that appears in no source file.
+     * The exported anchor is a resolved path, not the caller's spelling of one: `MaintenanceMode` refuses a
+     * storage path containing `..`, which `<root>/src/../config` would otherwise give every later boot.
      */
     #[Test]
     public function bootAnchorsBasePathToAResolvedRootNotTheSpellingItWasGiven(): void

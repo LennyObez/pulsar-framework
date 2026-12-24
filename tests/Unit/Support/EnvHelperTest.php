@@ -12,6 +12,7 @@ use Pulsar\Config\Environment;
 
 use function bin2hex;
 use function file_put_contents;
+use function getcwd;
 use function getenv;
 use function putenv;
 use function random_bytes;
@@ -199,13 +200,11 @@ final class EnvHelperTest extends TestCase
     #[Test]
     public function basePathReturnsCwdByDefault(): void
     {
-        // base_path uses a static cache, so we test via the PULSAR_BASE_PATH env
+        // base_path() re-reads PULSAR_BASE_PATH on every call, so clearing it is the
+        // only way to reach the getcwd() branch; tearDown() puts it back.
         putenv('PULSAR_BASE_PATH');
 
-        // The function has a static cache, so we can only test the concatenation behavior
-        $result = base_path();
-        self::assertNotSame('', $result);
-        self::assertDirectoryExists($result);
+        self::assertSame((string) getcwd(), base_path());
     }
 
     #[Test]
