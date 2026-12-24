@@ -11,7 +11,13 @@ use Pulsar\Tests\Support\Gates\GuardsGate;
 use Pulsar\Tests\Unit\Tooling\Support\PlantedGitRepository;
 use Pulsar\Tests\Unit\Tooling\Support\PlantsDefectsForGates;
 
+use function chmod;
+use function getenv;
+use function is_readable;
+use function putenv;
+use function str_contains;
 use function str_replace;
+use function unlink;
 
 /**
  * Plants a document that states a mutation threshold nothing enforces, and
@@ -166,10 +172,8 @@ final class MutationThresholdGateTest extends TestCase
         self::assertSame(
             1,
             $status,
-            'a threshold claimed in a file nobody had committed yet was invisible to the gate. '
-            . 'That is the exact shape of a ratchet this repository has already been bitten by: '
-            . 'green on the branch, refusing the moment the branch is committed, and read as an '
-            . 'approval in between.',
+            'a threshold claimed in a file nobody had committed yet was invisible to the gate, '
+            . 'so it would be green on the branch and refuse the moment the branch is committed.',
         );
         self::assertStringContainsString('0099-a-new-decision.md', $stderr);
     }
@@ -178,7 +182,7 @@ final class MutationThresholdGateTest extends TestCase
      * A record of what a past release enforced is not a claim about today.
      */
     #[Test]
-    public function itLeavesTheReleaseHistoryAndTheAuditArchiveAlone(): void
+    public function itLeavesTheReleaseHistoryAlone(): void
     {
         $tree = $this->plantRepository('msi-records');
         $tree->write('infection.json5', self::CONFIG);
@@ -195,9 +199,46 @@ final class MutationThresholdGateTest extends TestCase
             0,
             $status,
             "the gate rewrote history: it refused a changelog entry recording what a past release\n"
-            . "enforced. Aligning those to today's figure would falsify the record rather than fix\n"
-            . 'a claim.' . $stdout . $stderr,
+            . "enforced, or an unpublished note git ignores. Aligning those to today's figure would\n"
+            . 'falsify the record rather than fix a claim.' . $stdout . $stderr,
         );
+    }
+
+    /**
+     * The exemption is .gitignore, not the directory name: a memo git would
+     * publish is a claim like any other.
+     */
+    #[Test]
+    public function itReadsAnAuditMemoGitDoesNotIgnore(): void
+    {
+        $tree = $this->plantRepository('msi-audit-published');
+        $tree->write('infection.json5', self::CONFIG);
+        $tree->write('docs/testing.md', "# Testing\n\nCovered MSI is enforced at 90.\n");
+        $tree->write('CHANGELOG.md', "# Changelog\n");
+        $tree->write('ROADMAP.md', "# Roadmap\n");
+        $tree->write('docs/audit/2026-07/findings.md', "The MSI gate is set at 70.\n");
+
+        [$status, , $stderr] = $this->check($tree->path);
+
+        self::assertSame(1, $status, 'a published memo under docs/audit/ was exempted by its directory name: ' . $stderr);
+        self::assertStringContainsString('findings.md', $stderr);
+    }
+
+    /**
+     * A clean clone has no unpublished notes, and must pass.
+     */
+    #[Test]
+    public function itDoesNotRequireAnUnpublishedAuditDirectory(): void
+    {
+        $tree = $this->plantRepository('msi-no-audit');
+        $tree->write('infection.json5', self::CONFIG);
+        $tree->write('docs/testing.md', "# Testing\n\nCovered MSI is enforced at 90.\n");
+        $tree->write('CHANGELOG.md', "# Changelog\n");
+        $tree->write('ROADMAP.md', "# Roadmap\n");
+
+        [$status, $stdout, $stderr] = $this->check($tree->path);
+
+        self::assertSame(0, $status, 'the gate needs a directory a clean clone does not have: ' . $stdout . $stderr);
     }
 
     /**
@@ -290,6 +331,153 @@ final class MutationThresholdGateTest extends TestCase
         [$status, $stdout, $stderr] = $this->check($tree->path);
 
         self::assertSame(0, $status, $stdout . $stderr);
+    }
+
+    /**
+     * Each kind of claim is held to its own setting, and the refusal names that setting.
+     */
+    #[Test]
+    public function itNamesTheSettingEachClaimIsHeldTo(): void
+    {
+        $tree = $this->plantRepository('msi-plain-configured');
+        $tree->write('infection.json5', "{\n  minMsi: 70,\n}\n");
+        $tree->write('docs/testing.md', "# Testing\n\nThe MSI gate is set at 60.\n\nCovered MSI is enforced at 90.\n");
+        $tree->write('CHANGELOG.md', "# Changelog\n");
+        $tree->write('ROADMAP.md', "# Roadmap\n");
+
+        [$status, , $stderr] = $this->check($tree->path);
+
+        self::assertSame(1, $status, $stderr);
+        self::assertStringContainsString('configures minMsi: 70', $stderr);
+        self::assertStringContainsString('configures no minCoveredMsi', $stderr);
+    }
+
+    /**
+     * With two values for one threshold, a document agreeing with either could be the one that is wrong.
+     */
+    #[Test]
+    public function itRefusesAThresholdDeclaredTwice(): void
+    {
+        $tree = $this->plantRepository('msi-declared-twice');
+        $tree->write('infection.json5', "{\n  minCoveredMsi: 90,\n  minCoveredMsi: 80,\n}\n");
+        $tree->write('docs/testing.md', "# Testing\n\nCovered MSI is enforced at 90.\n");
+        $tree->write('CHANGELOG.md', "# Changelog\n");
+        $tree->write('ROADMAP.md', "# Roadmap\n");
+
+        [$status, $stdout, $stderr] = $this->check($tree->path);
+
+        self::assertSame(2, $status, $stdout . $stderr);
+        self::assertStringContainsString('declares minCoveredMsi 2 times', $stderr);
+    }
+
+    #[Test]
+    public function itRefusesATreeWithoutAConfiguration(): void
+    {
+        [$status, , $stderr] = $this->check($this->plantTree('msi-no-configuration'));
+
+        self::assertSame(2, $status, $stderr);
+        self::assertStringContainsString('infection.json5 does not exist', $stderr);
+    }
+
+    /**
+     * Root reads a file of mode 000, and then the documents agree with it.
+     */
+    #[Test]
+    public function itRefusesAConfigurationItCannotRead(): void
+    {
+        $tree = $this->plantRepository('msi-unreadable-configuration');
+        $tree->write('infection.json5', self::CONFIG);
+        $tree->write('docs/testing.md', "# Testing\n\nCovered MSI is enforced at 90.\n");
+        $tree->write('CHANGELOG.md', "# Changelog\n");
+        $tree->write('ROADMAP.md', "# Roadmap\n");
+        chmod($tree->path . '/infection.json5', 0o000);
+        $readable = is_readable($tree->path . '/infection.json5');
+
+        [$status, $stdout, $stderr] = $this->check($tree->path);
+
+        self::assertSame($readable ? 0 : 2, $status, $stdout . $stderr);
+        self::assertSame(!$readable, str_contains($stderr, 'Could not read infection.json5'), $stderr);
+    }
+
+    /**
+     * A corpus git cannot list is not an empty one: outside a repository, nothing was judged.
+     */
+    #[Test]
+    public function itRefusesATreeThatIsNoRepository(): void
+    {
+        $tree = $this->plantTree('msi-no-repository');
+        $this->plantFile($tree, 'infection.json5', self::CONFIG);
+        $this->plantFile($tree, 'docs/testing.md', "# Testing\n\nCovered MSI is enforced at 90.\n");
+        $this->plantFile($tree, 'CHANGELOG.md', "# Changelog\n");
+        $this->plantFile($tree, 'ROADMAP.md', "# Roadmap\n");
+
+        [$status, $stdout, $stderr] = $this->check($tree);
+
+        self::assertSame(2, $status, $stdout . $stderr);
+        self::assertStringContainsString('Could not list the Markdown files', $stderr);
+    }
+
+    /**
+     * The same where git itself is missing, which PHP reports as a process that never started.
+     */
+    #[Test]
+    public function itRefusesWhenGitCannotBeStarted(): void
+    {
+        $tree = $this->plantRepository('msi-no-git');
+        $tree->write('infection.json5', self::CONFIG);
+        $tree->write('docs/testing.md', "# Testing\n\nCovered MSI is enforced at 90.\n");
+        $tree->write('CHANGELOG.md', "# Changelog\n");
+        $tree->write('ROADMAP.md', "# Roadmap\n");
+
+        $path = (string) getenv('PATH');
+        putenv('PATH=' . $tree->path);
+
+        try {
+            [$status, $stdout, $stderr] = $this->check($tree->path);
+        } finally {
+            putenv('PATH=' . $path);
+        }
+
+        self::assertSame(2, $status, $stdout . $stderr);
+        self::assertStringContainsString('Could not list the Markdown files', $stderr);
+    }
+
+    /**
+     * The records are excluded, so in a tree holding nothing else no document was judged.
+     */
+    #[Test]
+    public function itRefusesACorpusHoldingOnlyRecords(): void
+    {
+        $tree = $this->plantRepository('msi-records-only');
+        $tree->write('infection.json5', self::CONFIG);
+        $tree->write('CHANGELOG.md', "# Changelog\n");
+        $tree->write('ROADMAP.md', "# Roadmap\n");
+
+        [$status, , $stderr] = $this->check($tree->path);
+
+        self::assertSame(2, $status, $stderr);
+        self::assertStringContainsString('git listed no Markdown files', $stderr);
+    }
+
+    /**
+     * Git still lists a tracked document deleted from disk, and its claims were not judged.
+     */
+    #[Test]
+    public function itRefusesADocumentThatIsListedAndGone(): void
+    {
+        $tree = $this->plantRepository('msi-gone');
+        $tree->write('infection.json5', self::CONFIG);
+        $tree->write('docs/testing.md', "# Testing\n\nCovered MSI is enforced at 90.\n");
+        $tree->write('docs/gone.md', "The MSI gate is set at 70.\n");
+        $tree->write('CHANGELOG.md', "# Changelog\n");
+        $tree->write('ROADMAP.md', "# Roadmap\n");
+        $tree->commit('documents, one of them wrong');
+        unlink($tree->path . '/docs/gone.md');
+
+        [$status, $stdout, $stderr] = $this->check($tree->path);
+
+        self::assertSame(2, $status, $stdout . $stderr);
+        self::assertStringContainsString('Could not read docs/gone.md', $stderr);
     }
 
     private function plantRepository(string $label): PlantedGitRepository
