@@ -1154,46 +1154,51 @@ function php_files(string $root, ?array $scanRoots): array
     return $files;
 }
 
-/** @var list<string> $arguments */
-$arguments = array_values(array_filter($argv ?? [], 'is_string'));
-array_shift($arguments);
+/**
+ * The tree --root= names, or null when the framework itself is scanned.
+ *
+ * @param list<string> $arguments
+ */
+function fixture_root(array $arguments): ?string
+{
+    $fixtureRoot = null;
 
-$fixtureRoot = null;
+    foreach ($arguments as $argument) {
+        if (str_starts_with($argument, '--root=')) {
+            $candidate = realpath(substr($argument, strlen('--root=')));
 
-foreach ($arguments as $argument) {
-    if (str_starts_with($argument, '--root=')) {
-        $candidate = realpath(substr($argument, strlen('--root=')));
+            if ($candidate === false || !is_dir($candidate)) {
+                fwrite(STDERR, sprintf("FAIL: --root is not a directory: %s\n", $argument));
 
-        if ($candidate === false || !is_dir($candidate)) {
-            fwrite(STDERR, sprintf("FAIL: --root is not a directory: %s\n", $argument));
+                exit(2);
+            }
 
-            exit(2);
+            $fixtureRoot = rtrim(str_replace('\\', '/', $candidate), '/');
+
+            continue;
         }
 
-        $fixtureRoot = rtrim(str_replace('\\', '/', $candidate), '/');
+        fwrite(STDERR, sprintf(
+            "FAIL: unknown argument '%s'.\n\nUsage: php %s [--root=DIR]\n",
+            $argument,
+            basename(__FILE__),
+        ));
 
-        continue;
+        exit(2);
     }
 
-    fwrite(STDERR, sprintf(
-        "FAIL: unknown argument '%s'.\n\nUsage: php %s [--root=DIR]\n",
-        $argument,
-        basename(__FILE__),
-    ));
-
-    exit(2);
+    return $fixtureRoot;
 }
 
-$root = $fixtureRoot ?? str_replace('\\', '/', dirname(__DIR__, 2));
+/** Refuses to scan anything with a detector that fails its own samples. */
+function require_working_detector(): void
+{
+    $selfTestFailures = self_test();
 
-// A fixture tree is not the framework, so no reviewed exception describes it and
-// none is applied: everything found there is unexpected, which is what makes the
-// gate's own test a proof rather than a re-run of the allowlist.
-$reviewed = $fixtureRoot === null ? REVIEWED : [];
+    if ($selfTestFailures === []) {
+        return;
+    }
 
-$selfTestFailures = self_test();
-
-if ($selfTestFailures !== []) {
     fwrite(STDERR, "FAIL: the malicious-code detector does not detect what it claims.\n\n");
 
     foreach ($selfTestFailures as $failure) {
@@ -1205,78 +1210,104 @@ if ($selfTestFailures !== []) {
     exit(1);
 }
 
-/** @var array<string, array<string, list<array{rule: string, line: int, excerpt: string}>>> $byFile */
-$byFile = [];
-$scanned = 0;
+/**
+ * The findings of the rules in force, by file and rule, and how many files were read.
+ *
+ * @param list<string>|null $scanRoots null scans the root itself as a single tree
+ *
+ * @return array{scanned: int, byFile: array<string, array<string, list<array{rule: string, line: int, excerpt: string}>>>}
+ */
+function scan_tree(string $root, ?array $scanRoots): array
+{
+    $byFile = [];
+    $scanned = 0;
 
-foreach (php_files($root, $fixtureRoot === null ? SCAN_ROOTS : null) as $relative) {
-    $source = file_get_contents($root . '/' . $relative);
+    foreach (php_files($root, $scanRoots) as $relative) {
+        $source = file_get_contents($root . '/' . $relative);
 
-    if ($source === false) {
-        fwrite(STDERR, sprintf("FAIL: could not read %s\n", $relative));
+        if ($source === false) {
+            fwrite(STDERR, sprintf("FAIL: could not read %s\n", $relative));
 
-        exit(2);
-    }
-
-    $scanned++;
-
-    foreach (scan_source($source) as $finding) {
-        if (!rule_applies($finding['rule'], $relative)) {
-            continue;
+            exit(2);
         }
 
-        $byFile[$relative][$finding['rule']][] = $finding;
-    }
-}
+        $scanned++;
 
-// "Clean" and "reached nothing" print the same reassuring line otherwise, and
-// the second is how a gate stops guarding without anyone noticing.
-if ($scanned === 0) {
-    fwrite(STDERR, "FAIL: the scan matched no PHP files at all.\n\n"
-        . "A gate that reads nothing reports the same success as a gate that reads\n"
-        . "everything. Check the root and SCAN_ROOTS before believing a pass.\n");
+        foreach (scan_source($source) as $finding) {
+            if (!rule_applies($finding['rule'], $relative)) {
+                continue;
+            }
 
-    exit(2);
-}
-
-$unexpected = [];
-$staleAllowances = [];
-
-foreach ($byFile as $relative => $byRule) {
-    foreach ($byRule as $rule => $findings) {
-        $allowed = $reviewed[$relative][$rule]['count'] ?? 0;
-
-        if (count($findings) > $allowed) {
-            $unexpected[$relative][$rule] = array_slice($findings, $allowed);
+            $byFile[$relative][$finding['rule']][] = $finding;
         }
     }
+
+    return ['scanned' => $scanned, 'byFile' => $byFile];
 }
 
-foreach ($reviewed as $relative => $byRule) {
-    foreach ($byRule as $rule => $allowance) {
-        $found = count($byFile[$relative][$rule] ?? []);
+/**
+ * The findings beyond the count the reviewed exceptions allow, by file and rule.
+ *
+ * @param array<string, array<string, list<array{rule: string, line: int, excerpt: string}>>> $byFile
+ * @param array<string, array<string, array{count: int, reason: string}>> $reviewed
+ *
+ * @return array<string, array<string, list<array{rule: string, line: int, excerpt: string}>>>
+ */
+function unexpected_findings(array $byFile, array $reviewed): array
+{
+    $unexpected = [];
 
-        if ($found < $allowance['count']) {
-            $staleAllowances[] = sprintf(
-                '%s: %s allows %d finding(s), %d present',
-                $relative,
-                $rule,
-                $allowance['count'],
-                $found,
-            );
+    foreach ($byFile as $relative => $byRule) {
+        foreach ($byRule as $rule => $findings) {
+            $allowed = $reviewed[$relative][$rule]['count'] ?? 0;
+
+            if (count($findings) > $allowed) {
+                $unexpected[$relative][$rule] = array_slice($findings, $allowed);
+            }
         }
     }
+
+    return $unexpected;
 }
 
-printf("Scanned %d PHP files.\n", $scanned);
+/**
+ * The reviewed exceptions that allow more than their file holds, one line each.
+ *
+ * @param array<string, array<string, list<array{rule: string, line: int, excerpt: string}>>> $byFile
+ * @param array<string, array<string, array{count: int, reason: string}>> $reviewed
+ *
+ * @return list<string>
+ */
+function stale_allowances(array $byFile, array $reviewed): array
+{
+    $staleAllowances = [];
 
-if ($unexpected === [] && $staleAllowances === []) {
-    printf("No malicious-code patterns outside the %d reviewed files.\n", count($reviewed));
+    foreach ($reviewed as $relative => $byRule) {
+        foreach ($byRule as $rule => $allowance) {
+            $found = count($byFile[$relative][$rule] ?? []);
 
-    exit(0);
+            if ($found < $allowance['count']) {
+                $staleAllowances[] = sprintf(
+                    '%s: %s allows %d finding(s), %d present',
+                    $relative,
+                    $rule,
+                    $allowance['count'],
+                    $found,
+                );
+            }
+        }
+    }
+
+    return $staleAllowances;
 }
 
-if ($unexpected !== []) {
+/** @param array<string, array<string, list<array{rule: string, line: int, excerpt: string}>>> $unexpected */
+function report_unexpected(array $unexpected): void
+{
+    if ($unexpected === []) {
+        return;
+    }
+
     fwrite(STDERR, "\nFAIL: malicious-code patterns with no reviewed exception.\n\n");
 
     foreach ($unexpected as $relative => $byRule) {
@@ -1297,7 +1328,13 @@ if ($unexpected !== []) {
         . 'REVIEWED in ' . basename(__FILE__) . " with an exact count and the reason it is safe.\n");
 }
 
-if ($staleAllowances !== []) {
+/** @param list<string> $staleAllowances */
+function report_stale_allowances(array $staleAllowances): void
+{
+    if ($staleAllowances === []) {
+        return;
+    }
+
     fwrite(STDERR, "\nFAIL: reviewed exceptions that no longer match the code.\n\n");
 
     foreach ($staleAllowances as $stale) {
@@ -1307,5 +1344,45 @@ if ($staleAllowances !== []) {
     fwrite(STDERR, "\nThe counts are a ratchet. When a dangerous call goes away, its allowance goes\n"
         . "with it, so the list can only shrink.\n");
 }
+
+/** @var list<string> $arguments */
+$arguments = array_values(array_filter($argv ?? [], 'is_string'));
+array_shift($arguments);
+
+$fixtureRoot = fixture_root($arguments);
+$root = $fixtureRoot ?? str_replace('\\', '/', dirname(__DIR__, 2));
+
+// A fixture tree is not the framework, so no reviewed exception describes it and
+// none is applied: everything found there is unexpected, which is what makes the
+// gate's own test a proof rather than a re-run of the allowlist.
+$reviewed = $fixtureRoot === null ? REVIEWED : [];
+
+require_working_detector();
+
+['scanned' => $scanned, 'byFile' => $byFile] = scan_tree($root, $fixtureRoot === null ? SCAN_ROOTS : null);
+
+// "Clean" and "reached nothing" print the same reassuring line otherwise, and
+// the second is how a gate stops guarding without anyone noticing.
+if ($scanned === 0) {
+    fwrite(STDERR, "FAIL: the scan matched no PHP files at all.\n\n"
+        . "A gate that reads nothing reports the same success as a gate that reads\n"
+        . "everything. Check the root and SCAN_ROOTS before believing a pass.\n");
+
+    exit(2);
+}
+
+$unexpected = unexpected_findings($byFile, $reviewed);
+$staleAllowances = stale_allowances($byFile, $reviewed);
+
+printf("Scanned %d PHP files.\n", $scanned);
+
+if ($unexpected === [] && $staleAllowances === []) {
+    printf("No malicious-code patterns outside the %d reviewed files.\n", count($reviewed));
+
+    exit(0);
+}
+
+report_unexpected($unexpected);
+report_stale_allowances($staleAllowances);
 
 exit(1);

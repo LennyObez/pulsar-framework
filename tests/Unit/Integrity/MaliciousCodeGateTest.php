@@ -150,6 +150,105 @@ final class MaliciousCodeGateTest extends TestCase
         self::assertStringContainsString('--root is not a directory', $stderr);
     }
 
+    /**
+     * Weak randomness is a finding where it can seed a decision: in code that runs, not in its tests.
+     */
+    #[Test]
+    public function itFlagsWeakRandomnessOnlyInCodeThatRuns(): void
+    {
+        $this->write('src/Token.php', '<?php $token = mt_rand();');
+        $this->write('tests/TemporaryName.php', '<?php $name = mt_rand();');
+
+        [$status, , $stderr] = $this->invokeGate();
+
+        self::assertSame(1, $status, "gate exited 0 on a weak token:\n" . $stderr);
+        self::assertStringContainsString('src/Token.php:1  [weak-random]', $stderr);
+        self::assertStringNotContainsString('TemporaryName.php', $stderr);
+    }
+
+    /**
+     * Root reads a file of mode 000, and then the tree is clean.
+     */
+    #[Test]
+    public function itRefusesAFileItCannotRead(): void
+    {
+        $this->write('sealed.php', '<?php $x = 1;');
+        $sealed = $this->fixtureRoot . '/sealed.php';
+        chmod($sealed, 0o000);
+        $readable = is_readable($sealed);
+
+        [$status, $stdout, $stderr] = $this->invokeGate();
+        chmod($sealed, 0o600);
+
+        self::assertSame($readable ? 0 : 2, $status, $stdout . $stderr);
+        self::assertSame(!$readable, str_contains($stderr, 'could not read sealed.php'), $stderr);
+    }
+
+    /**
+     * An allowance outliving its call would excuse the next one planted there.
+     */
+    #[Test]
+    public function itRefusesAReviewedExceptionWhoseCallIsGone(): void
+    {
+        [$status, $stdout, $stderr] = $this->runGate([PHP_BINARY, $this->plantFramework()]);
+
+        self::assertSame(1, $status, $stdout . $stderr);
+        self::assertStringContainsString('src/Console/Command/ServeCommand.php: process-spawn allows 1 finding(s), 0 present', $stderr);
+        self::assertStringNotContainsString('patterns with no reviewed exception', $stderr);
+    }
+
+    /**
+     * A reviewed file is allowed the calls that were read, not the one added after them.
+     */
+    #[Test]
+    public function itFlagsTheCallBeyondTheReviewedCount(): void
+    {
+        $gate = $this->plantFramework();
+        $this->write('src/Console/InteractivePrompt.php', "<?php\nproc_open(\$a, [], \$p);\nproc_open(\$b, [], \$q);\nproc_open(\$c, [], \$r);\n");
+
+        [$status, $stdout, $stderr] = $this->runGate([PHP_BINARY, $gate]);
+
+        self::assertSame(1, $status, $stdout . $stderr);
+        self::assertStringContainsString('src/Console/InteractivePrompt.php:4  [process-spawn]', $stderr);
+        self::assertStringNotContainsString('InteractivePrompt.php:3', $stderr, 'a reviewed call was reported');
+        self::assertStringNotContainsString('InteractivePrompt.php: process-spawn allows', $stderr);
+    }
+
+    /**
+     * A detector that stopped matching reports what clean code does, so it has to fail before it scans.
+     */
+    #[Test]
+    public function itScansNothingWithADetectorThatMissesItsOwnSample(): void
+    {
+        $source = (string) file_get_contents(self::SCRIPT);
+        $blind = str_replace("'mt_rand',", '', $source);
+        self::assertNotSame($source, $blind, 'the gate no longer lists mt_rand; blind it to another call');
+        $this->write('gate.php', $blind);
+
+        [$status, $stdout, $stderr] = $this->runGate([PHP_BINARY, $this->fixtureRoot . '/gate.php', '--root=' . $this->fixtureRoot]);
+
+        self::assertSame(1, $status, "a detector blind to mt_rand() was trusted:\n" . $stdout . $stderr);
+        self::assertStringContainsString('planted sample "weak-random" was NOT flagged as weak-random', $stderr);
+        self::assertStringNotContainsString('Scanned', $stdout);
+    }
+
+    /**
+     * Every tree the gate scans by default, around a copy of the gate: it judges the tree it stands in, and
+     * applies the reviewed exceptions to it.
+     *
+     * @return string path of the copy
+     */
+    private function plantFramework(): string
+    {
+        foreach (['src', 'extensions', 'tests', 'tools', 'scripts', 'bin', 'public', 'config', 'database', 'benchmarks', 'examples', 'lang', 'resources'] as $tree) {
+            mkdir($this->fixtureRoot . '/' . $tree, 0o700);
+        }
+
+        $this->write('tools/security/assert-no-malicious-code.php', (string) file_get_contents(self::SCRIPT));
+
+        return $this->fixtureRoot . '/tools/security/assert-no-malicious-code.php';
+    }
+
     private function write(string $relative, string $source): void
     {
         $path = $this->fixtureRoot . '/' . $relative;
