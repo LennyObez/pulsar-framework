@@ -358,7 +358,6 @@ final class TranslationOutputGuard
         return preg_replace_callback(
             '/\{\{--.*?--}}/s',
             static function (array $matches): string {
-                /** @var array{0: string} $matches */
                 $text = $matches[0];
                 $newlines = substr_count($text, "\n");
 

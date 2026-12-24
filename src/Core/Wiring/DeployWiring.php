@@ -164,7 +164,8 @@ final readonly class DeployWiring implements ServiceWiringInterface
 
         $this->registerCheckOrSkip($deployCheck, 'two-factor-rate-limiter', $deployConfig, static fn(): DeployCheckInterface => new TwoFactorRateLimiterReadinessCheck($container));
 
-        $projectRoot = $configManager->configPath() !== null ? dirname($configManager->configPath()) : '.';
+        $configPath = $configManager->configPath();
+        $projectRoot = $configPath !== null ? dirname($configPath) : '.';
         $this->registerCheckOrSkip($deployCheck, 'dependency-integrity', $deployConfig, static fn(): DeployCheckInterface => new DependencyIntegrityCheck($projectRoot));
 
         $container->instance(DeployCheck::class, $deployCheck);

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Auth\TwoFactor;
 
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Auth\TwoFactor\RecoveryCodeGenerator;
 use Pulsar\Auth\TwoFactor\RecoveryCodeSet;
@@ -59,6 +61,22 @@ final class RecoveryCodeGeneratorTest extends TestCase
             // 32-bit format: XXXX-XXXX (8 hex chars)
             self::assertMatchesRegularExpression('/^[0-9A-F]{4}-[0-9A-F]{4}$/', $code);
         }
+    }
+
+    /**
+     * Only 4 and 8 bytes have a format; any other size is refused.
+     */
+    #[Test]
+    #[TestWith([0])]
+    #[TestWith([2])]
+    #[TestWith([6])]
+    #[TestWith([16])]
+    public function aSizeWithNoCodeFormatIsRefused(int $bytes): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('A recovery code is 4 or 8 bytes');
+
+        new RecoveryCodeGenerator(bytesPerCode: $bytes);
     }
 
     #[Test]

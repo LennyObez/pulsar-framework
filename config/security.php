@@ -252,7 +252,7 @@ return [
             'code_period' => 30,
             'verification_window' => 1,
             'recovery_code_count' => 8,
-            // Bytes of entropy per recovery code (8 = 64-bit, 4 = 32-bit legacy)
+            // Bytes of entropy per recovery code: 8 (64-bit) or 4 (32-bit legacy), nothing else
             'recovery_code_bytes' => 8,
             // Minutes before step-up authentication expires
             'step_up_timeout_minutes' => 15,

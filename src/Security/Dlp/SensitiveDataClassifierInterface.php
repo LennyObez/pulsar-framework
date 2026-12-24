@@ -7,13 +7,10 @@ namespace Pulsar\Security\Dlp;
 use Pulsar\Api\Api;
 
 /**
- * Classifies free text for sensitive data: the seam every DLP consumer and the AI
- * egress guard (ADR-0079) depend on, with {@see SensitivePatternRegistry} as its
- * shipped implementation.
+ * Classifies free text for sensitive data; {@see SensitivePatternRegistry} ships it.
  *
- * The result's {@see DlpScanStatus} says whether the content was examined. An
- * implementation that did not look must not return {@see DlpScanStatus::Completed}:
- * the egress guard reads anything else as a refusal.
+ * An implementation that did not examine the content must not report
+ * {@see DlpScanStatus::Completed}: the AI egress guard refuses anything else (ADR-0079).
  * @api
  */
 #[Api(since: '1.0.0-rc.12')]

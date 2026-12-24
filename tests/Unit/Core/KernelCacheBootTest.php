@@ -77,8 +77,9 @@ final class KernelCacheBootTest extends TestCase
 
         $kernel->boot();
 
-        self::assertNotNull($router->getByName('cached.index'));
-        self::assertSame('/cached', $router->getByName('cached.index')->path);
+        $route = $router->getByName('cached.index');
+        self::assertNotNull($route);
+        self::assertSame('/cached', $route->path);
         self::assertFalse($router->locked);
     }
 

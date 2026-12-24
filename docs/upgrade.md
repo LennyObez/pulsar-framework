@@ -2,13 +2,13 @@
 
 This guide covers the migration path from Pulsar 0.x (pre-alpha/alpha) to 1.0.0-rc.12. The RC series marks the release candidate phase with a formal public API surface and semver guarantees.
 
-Coming from rc.11 rather than from 0.x? Read [Upgrading from 1.0.0-rc.11 to 1.0.0-rc.12](#upgrading-from-100-rc11-to-100-rc12) and stop there; the rest of this guide is the 0.x migration.
+Coming from rc.11 rather than from 0.x? Read [Upgrading from 1.0.0-rc.11 to 1.0.0-rc.12](#upgrading-from-100-rc11-to-100-rc12) and [Behavioural changes admitted under the critical-defect clause](#behavioural-changes-admitted-under-the-critical-defect-clause); the rest of this guide is the 0.x migration.
 
 ## What 1.0.0-rc.12 means
 
 This is a release candidate. The public API is frozen and covered by semantic versioning guarantees: `#[Api]` types take additive change during the RC series, and a change that is not additive needs a critical defect behind it.
 
-That exception has been used, and this guide records each use rather than leaving the freeze stated as though it were absolute. Two sections carry them: [Upgrading from 1.0.0-rc.11 to 1.0.0-rc.12](#upgrading-from-100-rc11-to-100-rc12) for this release, and [Behavioural changes admitted under the critical-defect clause](#behavioural-changes-admitted-under-the-critical-defect-clause) for the ones before it.
+That exception has been used, and this guide records each use rather than leaving the freeze stated as though it were absolute. Two sections carry them: [Upgrading from 1.0.0-rc.11 to 1.0.0-rc.12](#upgrading-from-100-rc11-to-100-rc12) for what changes shape, and [Behavioural changes admitted under the critical-defect clause](#behavioural-changes-admitted-under-the-critical-defect-clause) for what keeps its shape and behaves otherwise.
 
 Until 1.0.0, a change lands only if it repairs something this release already ships or advertises, or completes a subsystem already in rc.12; three exceptions decided by the maintainer are named in [ADR-0081](adr/0081-a-release-candidate-admits-repairs-of-what-it-already-claims.md). Everything else is scheduled for 1.0.x.
 
@@ -367,6 +367,13 @@ PHPStan (level max) and Psalm (error level 1) may flag new issues from stricter 
 The RC series freezes the public API, with one stated exception: a critical defect.
 The following changes are behavioural rather than additive, and are recorded here
 because they affect `#[Api]` types.
+
+### `RecoveryCodeGenerator` accepts 4 or 8 bytes only
+
+`bytesPerCode` — and `auth.two_factor.recovery_code_bytes`, which feeds it — must be `8`
+(`XXXX-XXXX-XXXX-XXXX`, the default) or `4` (`XXXX-XXXX`). Any other value throws
+`InvalidArgumentException` when 2FA is wired at boot. A deployment configured with
+another value sets `8`, the default.
 
 ### `RetentionPolicy::fromArray()` refuses malformed entries (was: silently defaulted)
 

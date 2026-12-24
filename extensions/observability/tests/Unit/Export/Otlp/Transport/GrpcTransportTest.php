@@ -34,6 +34,15 @@ final class GrpcTransportTest extends TestCase
     }
 
     #[Test]
+    public function constructorRejectsAnEmptyEndpoint(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('scheme must be http or https');
+
+        new GrpcTransport('');
+    }
+
+    #[Test]
     public function constructorAcceptsHttpEndpoint(): void
     {
         $transport = new GrpcTransport('http://collector.local:4317');

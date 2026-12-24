@@ -262,14 +262,16 @@ final readonly class ReplHelpers
             $route->methods,
         ));
 
+        /** @var mixed $target A route handler is any callable shape the router accepts. */
+        $target = $route->handler;
         $handler = match (true) {
-            is_object($route->handler) => $route->handler::class,
-            is_string($route->handler) => $route->handler,
-            is_array($route->handler) => implode('::', array_map(
+            is_object($target) => $target::class,
+            is_string($target) => $target,
+            is_array($target) => implode('::', array_map(
                 static fn(mixed $v): string => is_string($v) ? $v : get_debug_type($v),
-                $route->handler,
+                $target,
             )),
-            default => get_debug_type($route->handler),
+            default => get_debug_type($target),
         };
 
         $lines = [

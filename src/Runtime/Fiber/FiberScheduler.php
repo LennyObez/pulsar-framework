@@ -33,12 +33,10 @@ use function min;
 final class FiberScheduler
 {
     /**
-     * Connection fibers keyed by socket id. phpstan requires Fiber's four
-     * generics; psalm's stub declares none, so psalm.xml suppresses the
-     * resulting TooManyTemplateParams for this file (a stub disagreement, not a
-     * real type error).
+     * Connection fibers keyed by socket id. Their four types are mixed: nothing constrains what a handler
+     * suspends with or is resumed with, and registerSuspend() inspects the value at runtime.
      *
-     * @var array<int, Fiber<Socket, void, void, void>>
+     * @var array<int, Fiber<mixed, mixed, mixed, mixed>>
      */
     private array $fibers = [];
 

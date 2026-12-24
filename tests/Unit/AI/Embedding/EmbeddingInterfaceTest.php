@@ -28,8 +28,9 @@ final class EmbeddingInterfaceTest extends TestCase
 
         // Assert
         self::assertSame(1, $result->count());
-        self::assertNotNull($result->first());
-        self::assertCount(3, $result->first()->values);
+        $first = $result->first();
+        self::assertNotNull($first);
+        self::assertCount(3, $first->values);
     }
 
     #[Test]

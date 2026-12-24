@@ -59,15 +59,14 @@ final readonly class CloudHttpClient implements CloudHttpClientInterface
         array $headers = [],
         string $body = '',
     ): CloudHttpResponse {
+        if ($method === '' || $url === '') {
+            throw CloudException::requestFailed('http', 'a request needs a method and a URL');
+        }
+
         $ch = curl_init();
 
         if ($ch === false) {
             throw CloudException::connectionFailed('http', 'curl_init failed');
-        }
-
-        $curlHeaders = [];
-        foreach ($headers as $name => $value) {
-            $curlHeaders[] = $name . ': ' . $value;
         }
 
         // Capture response headers (lowercased name => value) so callers can
@@ -76,12 +75,9 @@ final readonly class CloudHttpClient implements CloudHttpClientInterface
         /** @var array<string, string> $responseHeaders */
         $responseHeaders = [];
         $headerCallback = static function (CurlHandle $handle, string $headerLine) use (&$responseHeaders): int {
-            $colon = strpos($headerLine, ':');
-            if ($colon !== false) {
-                $name = strtolower(trim(substr($headerLine, 0, $colon)));
-                if ($name !== '') {
-                    $responseHeaders[$name] = trim(substr($headerLine, $colon + 1));
-                }
+            [$name, $value] = self::splitHeader($headerLine);
+            if ($name !== '') {
+                $responseHeaders[$name] = $value;
             }
 
             return strlen($headerLine);
@@ -90,7 +86,7 @@ final readonly class CloudHttpClient implements CloudHttpClientInterface
         $options = [
             CURLOPT_URL => $url,
             CURLOPT_CUSTOMREQUEST => $method,
-            CURLOPT_HTTPHEADER => $curlHeaders,
+            CURLOPT_HTTPHEADER => self::headerLines($headers),
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => $this->timeout,
             CURLOPT_HEADERFUNCTION => $headerCallback,
@@ -123,5 +119,35 @@ final readonly class CloudHttpClient implements CloudHttpClientInterface
             body: is_string($responseBody) ? $responseBody : '',
             headers: $responseHeaders,
         );
+    }
+
+    /**
+     * @param array<string, string> $headers
+     *
+     * @return list<string>
+     */
+    private static function headerLines(array $headers): array
+    {
+        $lines = [];
+
+        foreach ($headers as $name => $value) {
+            $lines[] = $name . ': ' . $value;
+        }
+
+        return $lines;
+    }
+
+    /**
+     * The lowercased name and the value of a response header line; an empty name when the line holds none.
+     *
+     * @return array{string, string}
+     */
+    private static function splitHeader(string $line): array
+    {
+        $colon = strpos($line, ':');
+
+        return $colon === false
+            ? ['', '']
+            : [strtolower(trim(substr($line, 0, $colon))), trim(substr($line, $colon + 1))];
     }
 }

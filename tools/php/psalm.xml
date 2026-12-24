@@ -287,7 +287,7 @@
         </TypeDoesNotContainType>
 
         <!-- (C) Psalm's Fiber stub declares no template parameters; phpstan requires
-             all four, so the code annotates Fiber<Socket, void, void, void>. A stub
+             all four, so the code annotates Fiber<mixed, mixed, mixed, mixed>. A stub
              disagreement between the two analysers, not a real type error. -->
         <TooManyTemplateParams>
             <errorLevel type="suppress">

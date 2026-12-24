@@ -37,7 +37,6 @@ use function array_map;
 use function bin2hex;
 use function file_put_contents;
 use function implode;
-use function in_array;
 use function is_dir;
 use function mkdir;
 use function random_bytes;
@@ -166,9 +165,10 @@ final class ComplianceVerificationWiringEvidenceTest extends TestCase
         /** @var VerificationReport $report */
         $report = $container->get(VerificationReport::class);
 
-        self::assertTrue(
-            in_array('acme.change_management', $this->checkIds($report), true),
-            'a registered custom control must reach the report: ' . implode(', ', $this->checkIds($report)),
+        self::assertContains(
+            'acme.change_management',
+            $this->checkIds($report),
+            'a registered custom control must reach the report',
         );
     }
 
@@ -191,7 +191,7 @@ final class ComplianceVerificationWiringEvidenceTest extends TestCase
         /** @var ComplianceVerificationEngine $engine */
         $engine = $container->get(ComplianceVerificationEngine::class);
 
-        self::assertTrue(in_array('acme.late_control', $this->checkIds($engine->verify()), true));
+        self::assertContains('acme.late_control', $this->checkIds($engine->verify()));
     }
 
     #[Test]
@@ -229,8 +229,8 @@ final class ComplianceVerificationWiringEvidenceTest extends TestCase
         $report = $container->get(VerificationReport::class);
         $ids = $this->checkIds($report);
 
-        self::assertTrue(in_array('auth.password_min_length', $ids, true), implode(', ', $ids));
-        self::assertTrue(in_array('incident.breach_notification_deadline', $ids, true), implode(', ', $ids));
+        self::assertContains('auth.password_min_length', $ids);
+        self::assertContains('incident.breach_notification_deadline', $ids);
     }
 
     /**

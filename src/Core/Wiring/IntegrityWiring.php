@@ -56,9 +56,8 @@ final readonly class IntegrityWiring implements ServiceWiringInterface
 
         // Builder, verifier and the deploy check all resolve manifest paths
         // against the project root.
-        $basePath = $configManager->configPath() !== null
-            ? dirname($configManager->configPath())
-            : '.';
+        $configPath = $configManager->configPath();
+        $basePath = $configPath !== null ? dirname($configPath) : '.';
 
         if (!$integrityConfig->enabled) {
             // The deploy check still has to exist so it can fail the gate on a

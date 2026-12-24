@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Auth\TwoFactor;
 
+use InvalidArgumentException;
 use Pulsar\Api\Api;
 use Random\Engine\Secure;
 use Random\RandomException;
@@ -29,11 +30,27 @@ final readonly class RecoveryCodeGenerator
 {
     private Randomizer $randomizer;
 
+    /** @var 4|8 */
+    private int $bytesPerCode;
+
+    /**
+     * @param int $bytesPerCode 8 for XXXX-XXXX-XXXX-XXXX, or 4 for the legacy XXXX-XXXX
+     *
+     * @throws InvalidArgumentException When the size has no code format
+     */
     public function __construct(
         ?Randomizer $randomizer = null,
-        private int $bytesPerCode = 8,
+        int $bytesPerCode = 8,
     ) {
+        if ($bytesPerCode !== 4 && $bytesPerCode !== 8) {
+            throw new InvalidArgumentException(sprintf(
+                'A recovery code is 4 or 8 bytes; %d bytes has no code format.',
+                $bytesPerCode,
+            ));
+        }
+
         $this->randomizer = $randomizer ?? new Randomizer(new Secure());
+        $this->bytesPerCode = $bytesPerCode;
     }
 
     /**

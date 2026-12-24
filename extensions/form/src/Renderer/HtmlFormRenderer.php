@@ -232,8 +232,10 @@ final readonly class HtmlFormRenderer implements FormRendererInterface
             $attrs['maxlength'] = (string) $field->getMaxLength();
         }
 
-        if ($field->getPlaceholder() !== null) {
-            $attrs['placeholder'] = $this->esc($field->getPlaceholder());
+        $placeholder = $field->getPlaceholder();
+
+        if ($placeholder !== null) {
+            $attrs['placeholder'] = $this->esc($placeholder);
         }
 
         /** @var mixed $rawValue */
@@ -257,8 +259,10 @@ final readonly class HtmlFormRenderer implements FormRendererInterface
 
         $options = '';
 
-        if ($field->getPlaceholder() !== null) {
-            $options .= sprintf('<option value="">%s</option>', $this->esc($field->getPlaceholder()));
+        $placeholder = $field->getPlaceholder();
+
+        if ($placeholder !== null) {
+            $options .= sprintf('<option value="">%s</option>', $this->esc($placeholder));
         }
 
         /** @var mixed $fieldValue */
@@ -518,12 +522,16 @@ final readonly class HtmlFormRenderer implements FormRendererInterface
             $attrs['maxlength'] = (string) $field->getMaxLength();
         }
 
-        if ($field->getPlaceholder() !== null) {
-            $attrs['placeholder'] = $this->esc($field->getPlaceholder());
+        $placeholder = $field->getPlaceholder();
+
+        if ($placeholder !== null) {
+            $attrs['placeholder'] = $this->esc($placeholder);
         }
 
-        if ($field->getPattern() !== null) {
-            $attrs['pattern'] = $this->esc($field->getPattern());
+        $pattern = $field->getPattern();
+
+        if ($pattern !== null) {
+            $attrs['pattern'] = $this->esc($pattern);
         }
     }
 
@@ -536,8 +544,10 @@ final readonly class HtmlFormRenderer implements FormRendererInterface
             $attrs['minlength'] = (string) $field->getMinLength();
         }
 
-        if ($field->getPlaceholder() !== null) {
-            $attrs['placeholder'] = $this->esc($field->getPlaceholder());
+        $placeholder = $field->getPlaceholder();
+
+        if ($placeholder !== null) {
+            $attrs['placeholder'] = $this->esc($placeholder);
         }
     }
 
@@ -558,8 +568,10 @@ final readonly class HtmlFormRenderer implements FormRendererInterface
             $attrs['step'] = (string) $field->getStep();
         }
 
-        if ($field->getPlaceholder() !== null) {
-            $attrs['placeholder'] = $this->esc($field->getPlaceholder());
+        $placeholder = $field->getPlaceholder();
+
+        if ($placeholder !== null) {
+            $attrs['placeholder'] = $this->esc($placeholder);
         }
     }
 
@@ -568,12 +580,16 @@ final readonly class HtmlFormRenderer implements FormRendererInterface
      */
     private function addDateAttributes(array &$attrs, DateField|DateTimeField $field): void
     {
-        if ($field->getMin() !== null) {
-            $attrs['min'] = $this->esc($field->getMin());
+        $min = $field->getMin();
+
+        if ($min !== null) {
+            $attrs['min'] = $this->esc($min);
         }
 
-        if ($field->getMax() !== null) {
-            $attrs['max'] = $this->esc($field->getMax());
+        $max = $field->getMax();
+
+        if ($max !== null) {
+            $attrs['max'] = $this->esc($max);
         }
     }
 
@@ -582,16 +598,22 @@ final readonly class HtmlFormRenderer implements FormRendererInterface
      */
     private function addTimeAttributes(array &$attrs, TimeField $field): void
     {
-        if ($field->getMin() !== null) {
-            $attrs['min'] = $this->esc($field->getMin());
+        $min = $field->getMin();
+
+        if ($min !== null) {
+            $attrs['min'] = $this->esc($min);
         }
 
-        if ($field->getMax() !== null) {
-            $attrs['max'] = $this->esc($field->getMax());
+        $max = $field->getMax();
+
+        if ($max !== null) {
+            $attrs['max'] = $this->esc($max);
         }
 
-        if ($field->getStep() !== null) {
-            $attrs['step'] = $this->esc($field->getStep());
+        $step = $field->getStep();
+
+        if ($step !== null) {
+            $attrs['step'] = $this->esc($step);
         }
     }
 
@@ -610,12 +632,16 @@ final readonly class HtmlFormRenderer implements FormRendererInterface
      */
     private function addTelAttributes(array &$attrs, TelField $field): void
     {
-        if ($field->getPlaceholder() !== null) {
-            $attrs['placeholder'] = $this->esc($field->getPlaceholder());
+        $placeholder = $field->getPlaceholder();
+
+        if ($placeholder !== null) {
+            $attrs['placeholder'] = $this->esc($placeholder);
         }
 
-        if ($field->getPattern() !== null) {
-            $attrs['pattern'] = $this->esc($field->getPattern());
+        $pattern = $field->getPattern();
+
+        if ($pattern !== null) {
+            $attrs['pattern'] = $this->esc($pattern);
         }
     }
 
@@ -629,8 +655,10 @@ final readonly class HtmlFormRenderer implements FormRendererInterface
             $attrs['name'] = $this->esc($field->getName()) . '[]';
         }
 
-        if ($field->getAccept() !== null) {
-            $attrs['accept'] = $this->esc($field->getAccept());
+        $accept = $field->getAccept();
+
+        if ($accept !== null) {
+            $attrs['accept'] = $this->esc($accept);
         }
     }
 

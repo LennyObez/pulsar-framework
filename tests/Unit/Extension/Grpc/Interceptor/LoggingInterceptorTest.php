@@ -23,6 +23,14 @@ final class LoggingInterceptorTest extends TestCase
     /** @var list<array{level: string, message: string, context: array<string, mixed>}> */
     public array $logs = [];
 
+    /**
+     * Cleared through a method: the logger fills the list from outside this scope.
+     */
+    private function resetLogs(): void
+    {
+        $this->logs = [];
+    }
+
     private function makeLogger(): LoggerInterface
     {
         $test = $this;
@@ -195,7 +203,7 @@ final class LoggingInterceptorTest extends TestCase
         ];
 
         foreach ($clientStatuses as $status) {
-            $this->logs = [];
+            $this->resetLogs();
             $interceptor = new LoggingInterceptor($this->makeLogger());
 
             $interceptor->handle(

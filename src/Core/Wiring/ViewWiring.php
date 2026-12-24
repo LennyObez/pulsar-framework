@@ -130,9 +130,8 @@ final readonly class ViewWiring implements ServiceWiringInterface
 
         // CLI commands
         $container->instance(ViewCompileCommand::class, new ViewCompileCommand($compiler, $config));
-        $projectRoot = $configManager->configPath() !== null
-            ? dirname($configManager->configPath())
-            : '.';
+        $configPath = $configManager->configPath();
+        $projectRoot = $configPath !== null ? dirname($configPath) : '.';
         $container->instance(PlaygroundServeCommand::class, new PlaygroundServeCommand($projectRoot));
     }
 }

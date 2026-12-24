@@ -789,7 +789,7 @@ final class EvidenceChainTest extends TestCase
         // Resuming heals the anchor rather than waiting for the next append.
         $reader = $this->reader();
         self::assertNull($reader->appendRefusal());
-        self::assertSame(3, $this->store->head?->height);
+        self::assertSame(3, $this->store->head()?->height);
     }
 
     // --------------------------------------------------------- period summary

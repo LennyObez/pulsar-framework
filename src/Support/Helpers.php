@@ -109,16 +109,16 @@ final class Helpers
      */
     public static function once(Closure $callback): Closure
     {
-        $called = false;
-        $result = null;
+        // A one-element list rather than a flag beside a nullable slot: a callback
+        // that returns null is still memoized, and the type stays T.
+        $memo = [];
 
-        return static function () use ($callback, &$called, &$result): mixed {
-            if (!$called) {
-                $result = $callback();
-                $called = true;
+        return static function () use ($callback, &$memo): mixed {
+            if ($memo === []) {
+                $memo = [$callback()];
             }
 
-            return $result;
+            return $memo[0];
         };
     }
 
