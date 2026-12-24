@@ -126,8 +126,10 @@ Separate from the tiers, and the only relative gate: `.github/workflows/benchmar
 runs on any pull request touching `src/`, `extensions/` or `benchmarks/`. It measures the
 merge base and the pull request **in the same job on the same runner**, then refuses
 anything more than 5% slower. Both halves run under the same CPU, PHP build and load,
-which is the only arrangement in which a 5% threshold means what it says. It is
-merge-blocking.
+which is the only arrangement in which a 5% threshold means what it says. The pull
+request's copy of `benchmarks/Comparative` measures both sides (`--autoload` points it at
+the base's code), so the two figures come from one harness; a benchmark the base cannot
+run is reported and compared as new. It is merge-blocking.
 
 ### Component-level budgets
 
@@ -289,8 +291,8 @@ vendor/bin/phpbench run benchmarks/Memory/ --config=tools/php/phpbench.json --re
 # Boot cost
 vendor/bin/phpbench run benchmarks/Boot/ --config=tools/php/phpbench.json --report=pulsar
 
-# Cross-framework comparison (standalone script, not PHPBench)
-php benchmarks/Comparative/PulsarBench.php --iterations=10000 --json
+# Comparative suite (standalone script, not PHPBench): measurements as JSON
+php benchmarks/Comparative/RunBenchmarks.php --report --iterations=10000
 ```
 
 #### Why these budgets are where they are

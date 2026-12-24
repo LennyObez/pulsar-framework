@@ -5,63 +5,38 @@ declare(strict_types=1);
 namespace Pulsar\Tests\Unit\Tooling;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
 use Pulsar\Tests\Unit\Tooling\Support\InvokesCiScript;
 
 use function bin2hex;
+use function chmod;
+use function dirname;
 use function file_get_contents;
 use function file_put_contents;
+use function is_dir;
 use function is_file;
+use function is_readable;
 use function json_decode;
 use function json_encode;
 use function random_bytes;
+use function rmdir;
+use function str_contains;
 use function sys_get_temp_dir;
 use function unlink;
+use function var_export;
 
 use const JSON_THROW_ON_ERROR;
 
 /**
- * Guards the comparative benchmark gate that blocks a slow pull request.
- *
- * benchmark-regression.yml runs benchmarks/Comparative/RunBenchmarks.php on every
- * pull request touching src/, extensions/ or benchmarks/, and refuses anything
- * more than 5% slower. Nothing had ever handed it a regression to refuse, so the
- * outcomes that matter are planted here: a regression, a baseline that cannot be
- * trusted, a baseline that matches nothing, a baseline that is not there, and an
- * honest run.
- *
- * The baselines are DERIVED from a real run rather than typed, then scaled. A
- * typed baseline would name benchmarks by hand, and the day a benchmark is
- * renamed the comparison silently becomes "NEW" for every subject — a gate
- * comparing nothing while printing a table that looks like a comparison. Deriving
- * the names means this test breaks loudly instead.
- *
- * The sample is 20 iterations rather than the 5000 CI uses. That is what
- * `--iterations` was added for: at the CI sample one run takes about two and a
- * half minutes, and a gate nobody can afford to exercise is a gate nobody
- * exercises. What is under test is the comparison and its exit code, and neither
- * depends on the sample size.
- *
- * WHAT THIS PARAGRAPH USED TO SAY, and why it no longer does. It read: "worth
- * knowing, and outside what a test can repair: tools/php/benchmark-baseline.json
- * as committed contains only its `_comment` key. Every benchmark therefore reports
- * NEW/OK on a pull request and the gate exits 0 having compared nothing. The
- * comparison below is real; the data the workflow feeds it is not yet."
- *
- * It was accurate and it was a note, which is the worst place for a finding of that
- * size to live: the check named "Performance Regression Check" was green on every
- * pull request of the release-candidate phase, and the only trace was a docblock.
- * Two things changed. RunBenchmarks.php now exits 1 when NO benchmark matched its
- * baseline — see {@see itRefusesABaselineThatMatchesNothingRatherThanCallingItAllNew},
- * which plants exactly the file that used to be committed — and the workflow
- * records its own baseline from the merge base, on the runner doing the comparing,
- * because an ops-per-second figure committed from one machine says nothing on
- * another. The committed placeholder is gone and .gitignore refuses its return.
+ * Guards the gate that blocks a slow pull request: plants a regression, a baseline that is untrustworthy,
+ * unmatched or missing, a benchmark that cannot run, and an honest run. Baselines are a real run scaled,
+ * so a renamed benchmark breaks this test.
  */
 #[CoversNothing]
-#[GuardsGate(gate: 'benchmarks/Comparative/RunBenchmarks.php', plants: 'a benchmark regressing past the 5% threshold, a malformed baseline entry that must be refused rather than compared against null, a baseline that matches no benchmark so the whole table reads NEW, and a baseline path that does not exist')]
+#[GuardsGate(gate: 'benchmarks/Comparative/RunBenchmarks.php', plants: 'a benchmark regressing past the 5% threshold, a malformed baseline entry, a baseline that matches no benchmark, a baseline path that does not exist, and a benchmark the code under comparison cannot run')]
 final class ComparativeBenchmarkGateTest extends TestCase
 {
     use InvokesCiScript;
@@ -76,6 +51,8 @@ final class ComparativeBenchmarkGateTest extends TestCase
         foreach ($this->written as $path) {
             if (is_file($path)) {
                 unlink($path);
+            } elseif (is_dir($path)) {
+                rmdir($path);
             }
         }
 
@@ -111,9 +88,8 @@ final class ComparativeBenchmarkGateTest extends TestCase
     /**
      * A baseline that cannot be read is not a baseline that was met.
      *
-     * The script's own docblock says an entry with no numeric ops_per_sec used to
-     * flow into the arithmetic, where a comparison against null passes and a real
-     * regression ships. This holds it to that.
+     * An entry with no numeric ops_per_sec is refused before the arithmetic, where a
+     * comparison against null passes whatever the regression.
      */
     #[Test]
     public function itFailsOnABaselineItCannotTrustRatherThanComparingAgainstNothing(): void
@@ -132,6 +108,47 @@ final class ComparativeBenchmarkGateTest extends TestCase
             . 'regression after it waved through by a file that says nothing at all.',
         );
         self::assertStringContainsString('ops_per_sec', $stdout . $stderr);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function documentsThatAreNoBaseline(): iterable
+    {
+        yield 'a bare figure' => ['1234', 'did not decode to a benchmark map'];
+        yield 'a list' => ['[{"ops_per_sec": 1234}]', 'has a non-string benchmark name'];
+        yield 'a benchmark without its unit' => ['{"hello_world": 1234}', 'has no numeric ops_per_sec'];
+        yield 'a figure in words' => ['{"hello_world": {"ops_per_sec": "fast"}}', 'has no numeric ops_per_sec'];
+    }
+
+    /**
+     * The refusal says what is wrong with the document, before anything in it reaches the arithmetic.
+     */
+    #[Test]
+    #[DataProvider('documentsThatAreNoBaseline')]
+    public function itRefusesADocumentThatIsNoBaseline(string $document, string $reason): void
+    {
+        [$status, $stdout, $stderr] = $this->runGate('--baseline=' . $this->write($document), '--threshold=5');
+
+        self::assertNotSame(0, $status, $stdout . $stderr);
+        self::assertStringContainsString($reason, $stdout . $stderr);
+    }
+
+    /**
+     * Root reads a file of mode 000, and then any run beats one operation per second.
+     */
+    #[Test]
+    public function itRefusesABaselineItCannotRead(): void
+    {
+        $baseline = $this->write('{"hello_world": {"ops_per_sec": 1}}');
+        chmod($baseline, 0o000);
+        $readable = is_readable($baseline);
+
+        [$status, $stdout, $stderr] = $this->runGate('--baseline=' . $baseline, '--threshold=5');
+        chmod($baseline, 0o600);
+
+        self::assertSame($readable ? 0 : 1, $status, $stdout . $stderr);
+        self::assertSame(!$readable, str_contains($stderr, 'Could not read the baseline'), $stderr);
     }
 
     /**
@@ -220,7 +237,120 @@ final class ComparativeBenchmarkGateTest extends TestCase
         [$status, $stdout] = $this->runGate('--baseline=' . $baseline, '--threshold=5');
 
         self::assertSame(0, $status, $stdout);
+        self::assertStringContainsString('Improvements:', $stdout);
         self::assertStringContainsString('within threshold', $stdout);
+    }
+
+    /**
+     * No run is a million percent off its own baseline: each change is within, and none is an improvement.
+     */
+    #[Test]
+    public function aChangeWithinTheThresholdIsNeitherARegressionNorAnImprovement(): void
+    {
+        $baseline = $this->baselineScaledBy(1.0);
+
+        [$status, $stdout] = $this->runGate('--baseline=' . $baseline, '--threshold=1000000');
+
+        self::assertSame(0, $status, $stdout);
+        self::assertStringNotContainsString('FAST', $stdout);
+        self::assertStringNotContainsString('Improvements:', $stdout);
+        self::assertStringContainsString('within threshold', $stdout);
+    }
+
+    /**
+     * Nothing can be divided by a figure of zero: its row says SKIP, and the other benchmarks are judged.
+     */
+    #[Test]
+    public function aRecordedFigureOfZeroIsSkippedRatherThanDividedBy(): void
+    {
+        $figures = json_decode((string) file_get_contents($this->baselineScaledBy(0.1)), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($figures);
+        self::assertArrayHasKey('hello_world', $figures);
+        $figures['hello_world'] = ['ops_per_sec' => 0];
+
+        [$status, $stdout, $stderr] = $this->runGate(
+            '--baseline=' . $this->write(json_encode($figures, JSON_THROW_ON_ERROR)),
+            '--threshold=5',
+        );
+
+        self::assertSame(0, $status, $stdout . $stderr);
+        self::assertMatchesRegularExpression('/^hello_world .* SKIP$/m', $stdout);
+        self::assertStringContainsString('Improvements:', $stdout);
+    }
+
+    /**
+     * A first recording may name a directory that is not there yet.
+     */
+    #[Test]
+    public function itCreatesTheDirectoryItRecordsInto(): void
+    {
+        $directory = sys_get_temp_dir() . '/pulsar-baseline-' . bin2hex(random_bytes(6));
+        $recorded = $directory . '/baseline.json';
+        $this->written = [$recorded, $directory];
+
+        [$status, $stdout, $stderr] = $this->runGate('--baseline=' . $recorded, '--update-baseline');
+
+        self::assertSame(0, $status, $stdout . $stderr);
+        self::assertFileExists($recorded, 'the baseline was reported as updated and written nowhere');
+    }
+
+    /**
+     * A benchmark the code under comparison cannot run measured nothing: refused.
+     */
+    #[Test]
+    public function itRefusesAComparisonInWhichABenchmarkCannotRun(): void
+    {
+        $baseline = $this->baselineScaledBy(0.1);
+
+        [$status, , $stderr] = $this->runGate('--autoload=' . $this->autoloadWithoutRouteCompiler(), '--baseline=' . $baseline, '--threshold=5');
+
+        self::assertSame(
+            1,
+            $status,
+            'a comparison passed while a benchmark could not run, so a pull request that breaks a '
+            . 'benchmarked path would pass the regression check by measuring nothing on it.',
+        );
+        self::assertStringContainsString('route_compilation cannot run', $stderr);
+    }
+
+    /**
+     * Recording against a base that predates a benchmark leaves it out, reported, so it
+     * reads as new rather than failing the run.
+     */
+    #[Test]
+    public function itRecordsWhatTheBaseCanRunAndNamesWhatItCannot(): void
+    {
+        $recorded = $this->write('');
+
+        [$status, $stdout, $stderr] = $this->runGate(
+            '--autoload=' . $this->autoloadWithoutRouteCompiler(),
+            '--baseline=' . $recorded,
+            '--update-baseline',
+        );
+
+        self::assertSame(0, $status, $stdout . $stderr);
+        self::assertStringContainsString('route_compilation cannot run', $stderr);
+
+        /** @var mixed $decoded */
+        $decoded = json_decode((string) file_get_contents($recorded), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+        self::assertArrayHasKey('hello_world', $decoded);
+        self::assertArrayNotHasKey('route_compilation', $decoded, 'a benchmark that could not run was recorded');
+    }
+
+    /**
+     * An autoloader for this repository in which RouteCompiler cannot compile.
+     */
+    private function autoloadWithoutRouteCompiler(): string
+    {
+        $path = sys_get_temp_dir() . '/pulsar-autoload-' . bin2hex(random_bytes(6)) . '.php';
+        $this->written[] = $path;
+        file_put_contents($path, "<?php\n\nnamespace Pulsar\\Routing;\n\n"
+            . "final class RouteCompiler\n{\n    public function compile(array \$routes): never\n    {\n"
+            . "        throw new \\LogicException('planted: absent from this side');\n    }\n}\n\n"
+            . 'require ' . var_export(dirname(__DIR__, 3) . '/vendor/autoload.php', true) . ";\n");
+
+        return $path;
     }
 
     /**

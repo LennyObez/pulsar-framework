@@ -1,26 +1,8 @@
 name: Benchmark Regression
 
-# Measures the merge base and the pull request on the SAME runner, in the SAME
-# job, and refuses anything more than 5% slower.
-#
-# It used to compare against tools/php/benchmark-baseline.json, a committed file
-# that held one `_comment` key and never held a measurement. Every benchmark
-# therefore printed NEW, the table looked exactly like a comparison, and the job
-# went green having compared nothing — for the whole of the release-candidate
-# phase, under a check named "Performance Regression Check", while README.md told
-# readers that benchmarks were "compared against stored baselines in CI".
-#
-# Populating that file would not have fixed it. Ops-per-second is a property of
-# the machine that measured it: a figure recorded on a maintainer's laptop and
-# compared on a shared GitHub runner is not a regression signal, it is hardware
-# noise with a threshold attached, and a gate that fails for reasons nobody can
-# act on is a gate that gets switched off. So the baseline is recorded here, from
-# the base commit, on the runner about to do the comparing. Both halves run under
-# the same CPU, the same PHP build and the same load, which is the only
-# arrangement in which a 5% threshold means what it says.
-#
-# The cost is a second benchmark run, about two and a half minutes. That is the
-# price of the check existing at all.
+# The merge base and the pull request are measured on the same runner, in the same job, by the
+# pull request's own benchmarks/Comparative: ops-per-second is a property of the machine, and the
+# base may predate the harness. A benchmark that the base cannot run is reported and reads as new.
 
 on:
   pull_request:
@@ -69,33 +51,27 @@ jobs:
           key: composer-${{ hashFiles('composer.lock', 'vendor-bin/*/composer.lock') }}
           restore-keys: composer-
 
-      # `composer install` is run again after each checkout rather than once up
-      # front: the base and the head can disagree about composer.lock, and
-      # benchmarking the head's dependencies against the base's code would
-      # attribute a dependency's regression to this pull request, or hide one.
+      # `composer install` runs after each checkout: the two sides can disagree
+      # about composer.lock, and each side is measured with its own dependencies.
       - name: Record the base commit as the baseline
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          # The baseline lives in RUNNER_TEMP, outside the working tree: the checkout
-          # back to the pull request would remove or overwrite it under tools/.
-          # Whatever actions/checkout produced — on a pull_request that is the
-          # merge commit, not the branch tip, and it is the code the rest of CI
-          # tests. Recovered from git rather than from github.event.*.head.sha,
-          # which names the tip and would benchmark something no other job ran.
+          # The harness and the baseline live in RUNNER_TEMP, outside the tree the
+          # checkouts rewrite. HEAD is the merge commit the rest of CI tests.
           HEAD_SHA="$(git rev-parse HEAD)"
+          cp -R benchmarks/Comparative "$RUNNER_TEMP/comparative"
           git checkout --quiet --force --detach "$BASE_SHA"
           composer install --no-interaction --no-progress
-          php benchmarks/Comparative/RunBenchmarks.php --baseline="$RUNNER_TEMP/benchmark-baseline.json" --update-baseline
+          php "$RUNNER_TEMP/comparative/RunBenchmarks.php" --autoload="$PWD/vendor/autoload.php" \
+            --baseline="$RUNNER_TEMP/benchmark-baseline.json" --update-baseline
           git checkout --quiet --force --detach "$HEAD_SHA"
           composer install --no-interaction --no-progress
 
-      # No continue-on-error, deliberately. RunBenchmarks.php exits non-zero on a
-      # regression past the threshold, on a baseline it cannot parse, on a
-      # baseline file that is not there, and on a run in which no benchmark
-      # matched the baseline at all — that last one is what the committed
-      # placeholder used to produce, and it now fails instead of passing.
+      # The in-tree harness is the copy the baseline was recorded with. Exits
+      # non-zero on a regression past the threshold, an unreadable or missing
+      # baseline, a baseline matching nothing, or a benchmark this side cannot run.
       - name: Compare this pull request against it
         run: php benchmarks/Comparative/RunBenchmarks.php --baseline="$RUNNER_TEMP/benchmark-baseline.json" --threshold=5
 

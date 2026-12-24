@@ -3,37 +3,12 @@
 declare(strict_types=1);
 
 /**
- * Benchmark runner that measures Pulsar against a recorded baseline.
- *
- * Used by benchmark-regression.yml to gate a pull request that degrades
- * performance by more than 5%. The baseline is recorded by that workflow from
- * the merge base, on the runner about to do the comparing, and NOT read from a
- * committed file: ops-per-second is a property of the machine that measured it,
- * so a figure recorded elsewhere is hardware noise with a threshold attached.
- * `tools/php/benchmark-baseline.json` remains the default `--baseline` path
- * because that is where `--update-baseline` writes, and .gitignore refuses it —
- * a committed copy of it held nothing but a `_comment` key for the whole
- * release-candidate phase.
- *
- * Every input is validated before it is compared, and every way of comparing
- * nothing is a refusal rather than a pass. Three of them exist:
- *
- *   - a baseline file that decoded to an unexpected shape used to flow straight
- *     into the arithmetic, where a missing `ops_per_sec` reads as null and a
- *     comparison against null passes;
- *   - a baseline path that is not there used to print the current numbers and
- *     exit 0, so a workflow with a typo in a path got a green check;
- *   - a baseline that matches no benchmark — the committed placeholder, or a
- *     baseline naming benchmarks that have since been renamed — used to print a
- *     full table of NEW/OK and exit 0.
- *
- * Usage:
- *   php benchmarks/Comparative/RunBenchmarks.php [--baseline=PATH] [--update-baseline] [--threshold=5]
+ * Compares the comparative suite with a baseline recorded from the merge base on the same runner.
+ * Usage: RunBenchmarks.php [--autoload=PATH] [--baseline=PATH] [--update-baseline | --report]
+ *     [--threshold=5] [--iterations=N] [--warmup=N]. Comparing nothing is refused.
  */
 
-require_once __DIR__ . '/../../vendor/autoload.php';
-
-use Pulsar\Benchmark\Comparative\PulsarBench;
+use Pulsar\Benchmark\Comparative\ComparativeSuite;
 
 /**
  * Read a `--name=value` option, falling back when it is absent or repeated.
@@ -43,18 +18,20 @@ use Pulsar\Benchmark\Comparative\PulsarBench;
  *
  * @param array<string, list<string>|string|false> $options
  */
-$stringOption = static function (array $options, string $name, string $default): string {
+function comparative_option(array $options, string $name, string $default): string
+{
     $value = $options[$name] ?? null;
 
     return is_string($value) ? $value : $default;
-};
+}
 
 /**
  * Decode a benchmark result map, rejecting anything that is not one.
  *
  * @return array<string, float> Benchmark name => operations per second
  */
-$decodeResults = static function (string $json, string $source): array {
+function comparative_decode_results(string $json, string $source): array
+{
     /** @var mixed $decoded */
     $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
 
@@ -70,11 +47,8 @@ $decodeResults = static function (string $json, string $source): array {
             throw new RuntimeException("{$source} has a non-string benchmark name.");
         }
 
-        // Underscore-prefixed keys are metadata, not measurements. The committed
-        // baseline used to carry an `_comment` key explaining how to regenerate
-        // it, and nothing else -- which is how a document that skipped every key
-        // it held could still be read as a baseline. Skipping metadata is right;
-        // what was missing is the count asserted after the comparison loop.
+        // Underscore-prefixed keys are metadata; the count of compared benchmarks
+        // after the loop is what refuses a baseline holding nothing else.
         if (str_starts_with($name, '_')) {
             continue;
         }
@@ -87,19 +61,17 @@ $decodeResults = static function (string $json, string $source): array {
     }
 
     return $results;
-};
+}
 
 /**
- * Re-emit the validated map in the on-disk baseline shape.
- *
- * Validation flattens each entry to its ops_per_sec, but the file format stays
- * `{"name": {"ops_per_sec": N}}`: writing the flat map instead would produce a
- * baseline that the reader above rejects on the very next run.
+ * Re-emit the validated map in the on-disk baseline shape, `{"name": {"ops_per_sec": N}}`. Validation
+ * flattens each entry to its figure, and the reader above rejects a flat map.
  *
  * @param array<string, float> $results
  * @return array<string, array{ops_per_sec: float}>
  */
-$asBaselineDocument = static function (array $results): array {
+function comparative_baseline_document(array $results): array
+{
     $document = [];
 
     foreach ($results as $name => $opsPerSecond) {
@@ -107,151 +79,130 @@ $asBaselineDocument = static function (array $results): array {
     }
 
     return $document;
-};
-
-$options = getopt('', ['baseline:', 'update-baseline', 'threshold:', 'iterations:', 'warmup:']);
-
-if ($options === false) {
-    fwrite(STDERR, "Could not parse command-line options.\n");
-
-    exit(1);
 }
 
-$baselinePath = $stringOption($options, 'baseline', __DIR__ . '/../../tools/php/benchmark-baseline.json');
-$updateBaseline = isset($options['update-baseline']);
-$threshold = (float) $stringOption($options, 'threshold', '5.0');
-
-// Run benchmarks in-process and collect results as JSON.
-//
-// The sample size is an option rather than a constant for one reason: a gate has
-// to be exercised to be believed, and at the CI sample this script takes about
-// two and a half minutes, which is more than any test can spend proving that a
-// regression still fails the build. PulsarBench has carried the same two options
-// since it was written; they are only forwarded here. CI passes neither and gets
-// the sizes below, so what runs on a pull request is unchanged.
-$bench = new PulsarBench(
-    iterations: max(1, (int) $stringOption($options, 'iterations', '5000')),
-    warmup: max(0, (int) $stringOption($options, 'warmup', '200')),
-    jsonOutput: true,
-);
-
-ob_start();
-$bench->run();
-$jsonOutput = ob_get_clean();
-
-if ($jsonOutput === false) {
-    fwrite(STDERR, "Could not capture benchmark output.\n");
-
-    exit(1);
-}
-
-$currentResults = $decodeResults($jsonOutput, 'Benchmark output');
-
-if ($updateBaseline) {
-    $dir = dirname($baselinePath);
+/**
+ * Record this run as the baseline, creating its directory when there is none.
+ *
+ * @param array<string, float> $results
+ */
+function comparative_write_baseline(string $path, array $results): void
+{
+    $dir = dirname($path);
 
     if (!is_dir($dir)) {
         mkdir($dir, 0o755, true);
     }
 
-    file_put_contents($baselinePath, json_encode($asBaselineDocument($currentResults), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
-    fprintf(STDOUT, "Baseline updated at %s\n", $baselinePath);
-
-    exit(0);
+    file_put_contents($path, json_encode(comparative_baseline_document($results), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    fprintf(STDOUT, "Baseline updated at %s\n", $path);
 }
 
-// Compare against baseline
-if (!is_file($baselinePath)) {
-    // Exit 1, not 0. This branch used to print the current numbers and report
-    // success, so a workflow whose recording step wrote the baseline somewhere
-    // else -- a renamed temp directory, a typo in the path -- got a green check
-    // from a comparison that never happened. A gate handed a baseline that is not
-    // there has verified nothing, and "nothing" is not "within threshold".
-    fwrite(STDERR, "No baseline found at {$baselinePath}. Run with --update-baseline first.\n");
-    echo json_encode($asBaselineDocument($currentResults), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+/**
+ * The recorded baseline. One that is not there has verified nothing: exit 1, never 0.
+ *
+ * @param array<string, float> $currentResults printed when there is no baseline to compare them with
+ * @return array<string, float>
+ */
+function comparative_read_baseline(string $path, array $currentResults): array
+{
+    if (!is_file($path)) {
+        fwrite(STDERR, "No baseline found at {$path}. Run with --update-baseline first.\n");
+        echo json_encode(comparative_baseline_document($currentResults), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
 
-    exit(1);
-}
-
-$baselineJson = file_get_contents($baselinePath);
-
-if ($baselineJson === false) {
-    fwrite(STDERR, "Could not read the baseline at {$baselinePath}.\n");
-
-    exit(1);
-}
-
-$baseline = $decodeResults($baselineJson, "Baseline {$baselinePath}");
-
-/** @var list<array{name: string, change: float, baseline: float, current: float}> $regressions */
-$regressions = [];
-/** @var list<array{name: string, change: float}> $improvements */
-$improvements = [];
-
-// How many benchmarks were actually measured against a recorded figure. Counted
-// rather than inferred from the baseline's size, because the two differ in the
-// case that matters: a baseline full of entries under names no benchmark answers
-// to any more compares nothing while printing a full-width table.
-$compared = 0;
-
-echo "\nPerformance Comparison vs Baseline\n";
-echo str_repeat('=', 70) . "\n";
-echo sprintf("%-30s %12s %12s %8s %6s\n", 'Benchmark', 'Baseline', 'Current', 'Change', 'Status');
-echo str_repeat('-', 70) . "\n";
-
-foreach ($currentResults as $name => $currentOps) {
-    if (!isset($baseline[$name])) {
-        echo sprintf("%-30s %12s %12s %8s %6s\n", $name, 'N/A', number_format($currentOps), 'NEW', 'OK');
-
-        continue;
+        exit(1);
     }
 
-    ++$compared;
-    $baseOps = $baseline[$name];
+    $baselineJson = file_get_contents($path);
 
-    // A zero baseline is not a 0%-change measurement, it is an unusable one:
-    // dividing by it raises DivisionByZeroError and would abort the whole gate.
-    if ($baseOps <= 0.0) {
-        echo sprintf("%-30s %12s %12s %8s %6s\n", $name, number_format($baseOps), number_format($currentOps), 'N/A', 'SKIP');
+    if ($baselineJson === false) {
+        fwrite(STDERR, "Could not read the baseline at {$path}.\n");
 
-        continue;
+        exit(1);
     }
 
-    $changePercent = (($currentOps - $baseOps) / $baseOps) * 100;
-    $changeStr = sprintf('%+.1f%%', $changePercent);
-
-    $status = 'OK';
-
-    if ($changePercent < -$threshold) {
-        $status = 'FAIL';
-        $regressions[] = ['name' => $name, 'change' => $changePercent, 'baseline' => $baseOps, 'current' => $currentOps];
-    } elseif ($changePercent > $threshold) {
-        $status = 'FAST';
-        $improvements[] = ['name' => $name, 'change' => $changePercent];
-    }
-
-    echo sprintf(
-        "%-30s %12s %12s %8s %6s\n",
-        $name,
-        number_format($baseOps),
-        number_format($currentOps),
-        $changeStr,
-        $status,
-    );
+    return comparative_decode_results($baselineJson, "Baseline {$path}");
 }
 
-echo str_repeat('=', 70) . "\n";
+/**
+ * Print the comparison, and return what moved past the threshold and how many were compared: counted, not
+ * inferred from the baseline's size, since one full of names no benchmark answers to compares nothing.
+ *
+ * @param array<string, float> $currentResults
+ * @param array<string, float> $baseline
+ * @return array{
+ *     compared: int,
+ *     regressions: list<array{name: string, change: float, baseline: float, current: float}>,
+ *     improvements: list<array{name: string, change: float}>
+ * }
+ */
+function comparative_compare(array $currentResults, array $baseline, float $threshold): array
+{
+    $compared = 0;
+    $regressions = [];
+    $improvements = [];
 
-// A comparison in which nothing was compared is not a comparison that passed.
-//
-// tools/php/benchmark-baseline.json held nothing but its own `_comment` key for
-// the whole of the release-candidate phase. Every benchmark therefore printed
-// NEW/OK, the table looked exactly like a comparison, and the script exited 0 --
-// so benchmark-regression.yml reported a green performance check on every pull
-// request while measuring nothing at all. The count is asserted here rather than
-// inferred from the file being present and parseable, because a renamed benchmark
-// produces the identical shape, silently, on the day of the rename.
-if ($compared === 0) {
+    echo "\nPerformance Comparison vs Baseline\n";
+    echo str_repeat('=', 70) . "\n";
+    echo sprintf("%-30s %12s %12s %8s %6s\n", 'Benchmark', 'Baseline', 'Current', 'Change', 'Status');
+    echo str_repeat('-', 70) . "\n";
+
+    foreach ($currentResults as $name => $currentOps) {
+        if (!isset($baseline[$name])) {
+            echo sprintf("%-30s %12s %12s %8s %6s\n", $name, 'N/A', number_format($currentOps), 'NEW', 'OK');
+
+            continue;
+        }
+
+        ++$compared;
+        $baseOps = $baseline[$name];
+
+        // A zero baseline is not a 0%-change measurement, it is an unusable one:
+        // dividing by it raises DivisionByZeroError and would abort the whole gate.
+        if ($baseOps <= 0.0) {
+            echo sprintf("%-30s %12s %12s %8s %6s\n", $name, number_format($baseOps), number_format($currentOps), 'N/A', 'SKIP');
+
+            continue;
+        }
+
+        $changePercent = (($currentOps - $baseOps) / $baseOps) * 100;
+        $changeStr = sprintf('%+.1f%%', $changePercent);
+
+        $status = 'OK';
+
+        if ($changePercent < -$threshold) {
+            $status = 'FAIL';
+            $regressions[] = ['name' => $name, 'change' => $changePercent, 'baseline' => $baseOps, 'current' => $currentOps];
+        } elseif ($changePercent > $threshold) {
+            $status = 'FAST';
+            $improvements[] = ['name' => $name, 'change' => $changePercent];
+        }
+
+        echo sprintf(
+            "%-30s %12s %12s %8s %6s\n",
+            $name,
+            number_format($baseOps),
+            number_format($currentOps),
+            $changeStr,
+            $status,
+        );
+    }
+
+    echo str_repeat('=', 70) . "\n";
+
+    return ['compared' => $compared, 'regressions' => $regressions, 'improvements' => $improvements];
+}
+
+/**
+ * A comparison in which nothing was compared did not pass; a renamed benchmark produces exactly this shape,
+ * so the count is asserted rather than inferred.
+ */
+function comparative_require_match(int $compared, string $baselinePath, int $recorded, int $measured): void
+{
+    if ($compared !== 0) {
+        return;
+    }
+
     fwrite(STDERR, sprintf(
         "Nothing was compared.\n\n"
         . 'The baseline at %s named %d benchmark(s), none of which matched the %d measured on this '
@@ -260,14 +211,18 @@ if ($compared === 0) {
         . 'benchmark has been renamed while the baseline still names the old one, in which case '
         . "re-record it in the change that renames the benchmark.\n",
         $baselinePath,
-        count($baseline),
-        count($currentResults),
+        $recorded,
+        $measured,
     ));
 
     exit(1);
 }
 
-if ($regressions !== []) {
+/**
+ * @param list<array{name: string, change: float, baseline: float, current: float}> $regressions
+ */
+function comparative_print_regressions(array $regressions, float $threshold): void
+{
     echo "\nREGRESSIONS DETECTED (>{$threshold}% slower):\n";
 
     foreach ($regressions as $r) {
@@ -279,17 +234,94 @@ if ($regressions !== []) {
             number_format($r['current']),
         );
     }
-
-    exit(1);
 }
 
-if ($improvements !== []) {
+/**
+ * @param list<array{name: string, change: float}> $improvements
+ */
+function comparative_print_improvements(array $improvements): void
+{
+    if ($improvements === []) {
+        return;
+    }
+
     echo "\nImprovements:\n";
 
     foreach ($improvements as $imp) {
         echo sprintf("  %s: %.1f%% faster\n", $imp['name'], $imp['change']);
     }
 }
+
+$options = getopt('', ['autoload:', 'baseline:', 'update-baseline', 'report', 'threshold:', 'iterations:', 'warmup:']);
+
+if ($options === false) {
+    fwrite(STDERR, "Could not parse command-line options.\n");
+
+    exit(1);
+}
+
+$autoload = comparative_option($options, 'autoload', __DIR__ . '/../../vendor/autoload.php');
+
+if (!is_file($autoload)) {
+    fwrite(STDERR, "No autoloader at {$autoload}.\n");
+
+    exit(1);
+}
+
+require_once $autoload;
+require_once __DIR__ . '/ComparativeSuite.php';
+
+$baselinePath = comparative_option($options, 'baseline', __DIR__ . '/../../tools/php/benchmark-baseline.json');
+$updateBaseline = isset($options['update-baseline']);
+$threshold = (float) comparative_option($options, 'threshold', '5.0');
+
+// The sample size is an option so a test can exercise the gate in seconds; CI
+// passes neither and gets these defaults.
+$measured = new ComparativeSuite(
+    iterations: max(1, (int) comparative_option($options, 'iterations', '5000')),
+    warmup: max(0, (int) comparative_option($options, 'warmup', '200')),
+)->measure();
+
+foreach ($measured['unavailable'] as $name => $reason) {
+    fwrite(STDERR, "Benchmark {$name} cannot run against this code: {$reason}\n");
+}
+
+if (isset($options['report'])) {
+    echo json_encode($measured, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+
+    exit($measured['unavailable'] === [] ? 0 : 1);
+}
+
+$currentResults = array_map(static fn(array $result): float => $result['ops_per_sec'], $measured['results']);
+
+if ($updateBaseline) {
+    comparative_write_baseline($baselinePath, $currentResults);
+
+    exit(0);
+}
+
+if ($measured['unavailable'] !== []) {
+    fwrite(STDERR, "A benchmark that cannot run has measured nothing; the comparison is refused.\n");
+
+    exit(1);
+}
+
+$baseline = comparative_read_baseline($baselinePath, $currentResults);
+[
+    'compared' => $compared,
+    'regressions' => $regressions,
+    'improvements' => $improvements,
+] = comparative_compare($currentResults, $baseline, $threshold);
+
+comparative_require_match($compared, $baselinePath, count($baseline), count($currentResults));
+
+if ($regressions !== []) {
+    comparative_print_regressions($regressions, $threshold);
+
+    exit(1);
+}
+
+comparative_print_improvements($improvements);
 
 echo "\nAll benchmarks within threshold. OK.\n";
 
