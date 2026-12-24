@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Extension\Auth\Tests\Unit\WebAuthn\Ceremony;
 
+use DateTimeImmutable;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -13,10 +14,13 @@ use Pulsar\Audit\NullAuditLogger;
 use Pulsar\Extension\Auth\WebAuthn\Adapter\InMemoryCredentialRepository;
 use Pulsar\Extension\Auth\WebAuthn\Attestation\AttestationResult;
 use Pulsar\Extension\Auth\WebAuthn\Attestation\AttestationTrustLevel;
+use Pulsar\Extension\Auth\WebAuthn\Ceremony\AuthenticationCeremony;
+use Pulsar\Extension\Auth\WebAuthn\Ceremony\Challenge;
 use Pulsar\Extension\Auth\WebAuthn\Ceremony\RegistrationCeremony;
 use Pulsar\Extension\Auth\WebAuthn\Config\WebAuthnConfig;
 use Pulsar\Extension\Auth\WebAuthn\Contract\AttestationVerifierInterface;
 use Pulsar\Extension\Auth\WebAuthn\Exception\WebAuthnException;
+use Pulsar\Extension\Auth\WebAuthn\PublicKey\CredentialSource;
 use Throwable;
 
 use function base64_encode;
@@ -24,39 +28,22 @@ use function json_encode;
 use function rtrim;
 use function str_replace;
 
+use const JSON_THROW_ON_ERROR;
+
 /**
- * VECTORS-WA-01: W3C WebAuthn conformance + attack-surface vectors
- * (ADR-0032).
- *
- * GA-gate suite per ADR-0032. The full W3C / FIDO Alliance vector
- * corpus is a multi-PR import (registration ceremony × 7 attestation
- * formats + authentication ceremony × counter monotonicity + resident
- * credential). This file covers the input-validation surface that
- * DOES NOT need real attestation fixtures:
- *
- *   - Malformed credential JSON refused.
- *   - Missing required fields refused.
- *   - clientDataJSON `type` mismatch refused (webauthn.get vs
- *     webauthn.create confusion).
- *   - clientDataJSON challenge mismatch refused.
- *   - clientDataJSON origin mismatch refused.
- *
- * The CBOR conformance suite (CborDecoderRfc8949ConformanceTest, 31
- * vectors from RFC 8949 §A) covers the byte-level decoder. The
- * attestation format coverage (none / packed / fido-u2f / android-key
- * / android-safetynet / apple / tpm) requires the full W3C corpus and
- * is tracked under the VECTORS-WA-01 follow-up PR.
- *
- * Foundation references:
- *   - W3C WebAuthn Level 2/3 spec §7.1 (Registration), §7.2 (Auth).
- *   - <https://github.com/web-auth/webauthn-test-vectors>
- *   - WebAuthn attack catalogue (origin confusion, RP-ID hash mismatch,
- *     challenge replay, alg whitelist bypass).
+ * What a ceremony refuses without a real attestation (ADR-0032): malformed or missing fields, a wrong
+ * type, challenge or origin (W3C WebAuthn §7.1, §7.2). Past the challenge check, a case uses a fresh
+ * challenge and asserts its own message: a stale one is refused before the origin is read.
  */
 #[CoversClass(RegistrationCeremony::class)]
+#[CoversClass(AuthenticationCeremony::class)]
 final class W3cConformanceVectorTest extends TestCase
 {
+    private const string CREDENTIAL_ID = 'cred-1';
+
     private RegistrationCeremony $ceremony;
+
+    private AuthenticationCeremony $authentication;
 
     protected function setUp(): void
     {
@@ -72,6 +59,21 @@ final class W3cConformanceVectorTest extends TestCase
             new InMemoryCredentialRepository(),
             new NullAuditLogger(),
         );
+
+        $credentials = new InMemoryCredentialRepository();
+        $credentials->persist(new CredentialSource(
+            credentialId: self::CREDENTIAL_ID,
+            userId: 'user-1',
+            publicKeyPem: '',
+            signatureCounter: 0,
+            attestationFormat: 'none',
+            transports: [],
+            discoverable: true,
+            aaguid: '',
+            createdAt: new DateTimeImmutable(),
+        ));
+
+        $this->authentication = new AuthenticationCeremony($config, $credentials, new NullAuditLogger());
     }
 
     /**
@@ -104,23 +106,27 @@ final class W3cConformanceVectorTest extends TestCase
     #[Test]
     public function typeConfusionRegistrationVsAuthenticationIsRefused(): void
     {
-        $clientData = self::b64u(json_encode([
-            'type' => 'webauthn.get', // wrong: should be webauthn.create
-            'challenge' => 'aaa',
-            'origin' => 'https://example.test',
-        ]));
-
-        $credential = json_encode([
-            'id' => 'cred-1',
-            'type' => 'public-key',
-            'response' => [
-                'clientDataJSON' => $clientData,
-                'attestationObject' => 'AA',
-            ],
-        ]);
+        $challenge = self::freshChallenge();
 
         $this->expectException(WebAuthnException::class);
-        $this->ceremony->verify($credential, 'aaa');
+        $this->expectExceptionMessageIsOrContains("Expected type 'webauthn.create', got 'webauthn.get'");
+
+        $this->ceremony->verify(self::registration('webauthn.get', $challenge, 'https://example.test'), $challenge);
+    }
+
+    /**
+     * The reverse confusion: a registration response submitted to
+     * authentication.verify().
+     */
+    #[Test]
+    public function typeConfusionAuthenticationVsRegistrationIsRefused(): void
+    {
+        $challenge = self::freshChallenge();
+
+        $this->expectException(WebAuthnException::class);
+        $this->expectExceptionMessageIsOrContains("Expected type 'webauthn.get', got 'webauthn.create'");
+
+        $this->authentication->verify(self::assertion('webauthn.create', $challenge, 'https://example.test'), $challenge);
     }
 
     /**
@@ -130,23 +136,27 @@ final class W3cConformanceVectorTest extends TestCase
     #[Test]
     public function challengeMismatchIsRefused(): void
     {
-        $clientData = self::b64u(json_encode([
-            'type' => 'webauthn.create',
-            'challenge' => 'attacker-challenge',
-            'origin' => 'https://example.test',
-        ]));
-
-        $credential = json_encode([
-            'id' => 'cred-1',
-            'type' => 'public-key',
-            'response' => [
-                'clientDataJSON' => $clientData,
-                'attestationObject' => 'AA',
-            ],
-        ]);
-
         $this->expectException(WebAuthnException::class);
-        $this->ceremony->verify($credential, 'server-challenge');
+        $this->expectExceptionMessageIsOrContains('The challenge response is invalid');
+
+        $this->ceremony->verify(
+            self::registration('webauthn.create', self::freshChallenge(), 'https://example.test'),
+            self::freshChallenge(),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function foreignOrigins(): iterable
+    {
+        yield 'another origin' => ['https://evil.test'];
+        // A conforming client serialises the origin in lower case, so a case
+        // variant never comes from one and the exact comparison refuses it.
+        yield 'case variation' => ['https://EXAMPLE.test'];
+        yield 'another port' => ['https://example.test:8443'];
+        yield 'plain http' => ['http://example.test'];
+        yield 'subdomain' => ['https://login.example.test'];
     }
 
     /**
@@ -154,51 +164,62 @@ final class W3cConformanceVectorTest extends TestCase
      * origin. Cross-origin / RP-confusion defence.
      */
     #[Test]
-    public function originMismatchIsRefused(): void
+    #[DataProvider('foreignOrigins')]
+    public function aForeignOriginIsRefusedAtRegistration(string $origin): void
     {
-        $clientData = self::b64u(json_encode([
-            'type' => 'webauthn.create',
-            'challenge' => 'aaa',
-            'origin' => 'https://evil.test', // wrong origin
-        ]));
-
-        $credential = json_encode([
-            'id' => 'cred-1',
-            'type' => 'public-key',
-            'response' => [
-                'clientDataJSON' => $clientData,
-                'attestationObject' => 'AA',
-            ],
-        ]);
+        $challenge = self::freshChallenge();
 
         $this->expectException(WebAuthnException::class);
-        $this->ceremony->verify($credential, 'aaa');
+        $this->expectExceptionMessageIsOrContains("Origin mismatch: expected 'https://example.test', got '{$origin}'");
+
+        $this->ceremony->verify(self::registration('webauthn.create', $challenge, $origin), $challenge);
     }
 
-    /**
-     * Origin mismatch via case variation. The RFC origin comparison
-     * is case-sensitive per RFC 6454 §4.
-     */
     #[Test]
-    public function originCaseVariationIsRefused(): void
+    #[DataProvider('foreignOrigins')]
+    public function aForeignOriginIsRefusedAtAuthentication(string $origin): void
     {
-        $clientData = self::b64u(json_encode([
-            'type' => 'webauthn.create',
-            'challenge' => 'aaa',
-            'origin' => 'https://EXAMPLE.test', // case-altered
-        ]));
-
-        $credential = json_encode([
-            'id' => 'cred-1',
-            'type' => 'public-key',
-            'response' => [
-                'clientDataJSON' => $clientData,
-                'attestationObject' => 'AA',
-            ],
-        ]);
+        $challenge = self::freshChallenge();
 
         $this->expectException(WebAuthnException::class);
-        $this->ceremony->verify($credential, 'aaa');
+        $this->expectExceptionMessageIsOrContains("Origin mismatch: expected 'https://example.test', got '{$origin}'");
+
+        $this->authentication->verify(self::assertion('webauthn.get', $challenge, $origin), $challenge);
+    }
+
+    private static function freshChallenge(): string
+    {
+        return Challenge::issue(new DateTimeImmutable());
+    }
+
+    private static function registration(string $type, string $challenge, string $origin): string
+    {
+        return json_encode([
+            'id' => self::CREDENTIAL_ID,
+            'type' => 'public-key',
+            'response' => [
+                'clientDataJSON' => self::clientData($type, $challenge, $origin),
+                'attestationObject' => 'AA',
+            ],
+        ], JSON_THROW_ON_ERROR);
+    }
+
+    private static function assertion(string $type, string $challenge, string $origin): string
+    {
+        return json_encode([
+            'id' => self::b64u(self::CREDENTIAL_ID),
+            'type' => 'public-key',
+            'response' => [
+                'clientDataJSON' => self::clientData($type, $challenge, $origin),
+                'authenticatorData' => 'AA',
+                'signature' => 'AA',
+            ],
+        ], JSON_THROW_ON_ERROR);
+    }
+
+    private static function clientData(string $type, string $challenge, string $origin): string
+    {
+        return self::b64u(json_encode(['type' => $type, 'challenge' => $challenge, 'origin' => $origin], JSON_THROW_ON_ERROR));
     }
 
     private static function b64u(string $bytes): string
