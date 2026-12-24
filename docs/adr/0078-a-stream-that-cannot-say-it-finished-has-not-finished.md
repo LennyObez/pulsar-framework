@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Adds one method to a published `#[Api]` interface — a recorded RC-phase break — plus
+Accepted. Adds one method to an `#[Api]` interface no tagged release has shipped yet, plus
 seventeen new types under `Pulsar\AI\Streaming\` (seven `#[Api]`, ten `#[Internal]`), one new
 `#[Api]` exception type, and streaming implementations on all three providers.
 
@@ -161,7 +161,9 @@ network. Everything else is driven in tests against real sockets from `stream_so
 `AiClientInterface` gains a method. Every implementer outside this repository must add
 `streamChat()`. There is no default implementation and no trait, because a client that silently
 "streams" by yielding one delta containing a whole buffered response would be a lie that type
-checks. Recorded in `CHANGELOG.md` and `docs/upgrade.md`.
+checks. No tagged release has shipped `Pulsar\AI\` — 1.0.0-rc.11 carries no `src/AI/` — so the
+method arrives with the interface it belongs to, recorded in `CHANGELOG.md` under Added, and
+`docs/upgrade.md` has no implementer to migrate.
 
 Inside this repository the cost was four anonymous test doubles, each of which now declares that
 it does not stream.

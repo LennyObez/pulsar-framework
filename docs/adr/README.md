@@ -139,7 +139,7 @@ agreed. This saves writing code against a design that will not be accepted. See
 | 0075 | [An HTML form can only send the verb a browser sends](0075-an-html-form-can-only-send-the-verb-a-browser-sends.md) | Accepted. Establishes the routing convention for admin routes an HTML form submits to, |
 | 0076 | [A shared cache refuses identity rather than keying on it](0076-a-shared-cache-refuses-identity-rather-than-keying-on-it.md) | Accepted. Governs `src/Http/Cache/HttpCacheMiddleware.php`. Changes behaviour for |
 | 0077 | [A ceiling is a ratchet only while its reason names the number, and a by-reference argument is a write](0077-a-ceiling-is-a-ratchet-only-while-its-reason-names-the-number.md) | Accepted. Changes no runtime code and no `#[Api]` surface: one CI analyser, one test-support |
-| 0078 | [A stream that cannot say it finished has not finished](0078-a-stream-that-cannot-say-it-finished-has-not-finished.md) | Accepted. Adds one method to a published `#[Api]` interface — a recorded RC-phase break — plus |
+| 0078 | [A stream that cannot say it finished has not finished](0078-a-stream-that-cannot-say-it-finished-has-not-finished.md) | Accepted. Adds one method to an `#[Api]` interface no tagged release has shipped yet, plus |
 | 0079 | [A classifier that did not look is not a clean bill of health](0079-a-classifier-that-did-not-look-is-not-a-clean-bill-of-health.md) | Accepted. Adds one `#[Api(since: '1.0.0-rc.12')]` decorator over |
 | 0080 | [An inference nobody recorded is one nobody can defend](0080-an-inference-nobody-recorded-is-one-nobody-can-defend.md) | Accepted. Adds `Pulsar\AI\Audit\` — one `#[Api]` decorator over |
 
