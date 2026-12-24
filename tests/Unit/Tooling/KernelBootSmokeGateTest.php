@@ -110,6 +110,13 @@ final class KernelBootSmokeGateTest extends TestCase
             'i18n:slugs:lint is no longer registered, so the localized-slug step runs a command that '
             . 'does not exist.',
         );
+        self::assertStringContainsString(
+            'compliance:report',
+            $stdout,
+            'compliance:report is no longer registered: bin/pulsar registers it only when the '
+            . 'composition root binds an evidence source, so a lost binding turns the compliance '
+            . 'job into "command not found" instead of a finding.',
+        );
     }
 
     /**

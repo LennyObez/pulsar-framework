@@ -13,6 +13,7 @@ use Pulsar\Compliance\Control\ControlAssessment;
 use Pulsar\Compliance\Control\ObservationId;
 use Pulsar\Compliance\ControlCatalog;
 use Pulsar\Compliance\Evidence\ControlEvidenceGatherer;
+use Pulsar\Compliance\Evidence\EvidenceSourceInterface;
 use Pulsar\Config\ConfigManager;
 use Pulsar\Container\Container;
 use Pulsar\Core\Wiring\ComplianceCatalogWiring;
@@ -193,6 +194,24 @@ final class ComplianceCatalogWiringTest extends TestCase
         self::assertSame(
             $container->get(ControlEvidenceGatherer::class),
             $container->get(ControlEvidenceGatherer::class),
+        );
+    }
+
+    /**
+     * `compliance:report` depends on the evidence source and is registered only
+     * when it is bound: the binding must be the gatherer itself, lazily.
+     */
+    #[Test]
+    public function theEvidenceSourceIsTheGathererSingletonResolvedOnDemand(): void
+    {
+        $container = $this->wire();
+
+        self::assertTrue($container->has(EvidenceSourceInterface::class));
+        self::assertNotContains(EvidenceSourceInterface::class, $container->getInstances());
+        self::assertSame(
+            $container->get(ControlEvidenceGatherer::class),
+            $container->get(EvidenceSourceInterface::class),
+            'the evidence source is not the gatherer singleton, so one report run could observe the deployment twice',
         );
     }
 
