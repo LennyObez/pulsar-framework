@@ -11,18 +11,30 @@ use Pulsar\Tests\Benchmark\Support\MemoryProfileRunner;
 use Pulsar\Tests\Support\Gates\GuardsGate;
 use RuntimeException;
 
+use function array_combine;
+use function array_diff_assoc;
+use function array_keys;
 use function bin2hex;
+use function count;
+use function fclose;
 use function file_put_contents;
 use function is_dir;
 use function is_file;
+use function json_decode;
 use function mkdir;
+use function proc_close;
+use function proc_open;
 use function random_bytes;
 use function rmdir;
 use function rtrim;
+use function stream_get_contents;
 use function sys_get_temp_dir;
 use function unlink;
+use function var_export;
 
 use const DIRECTORY_SEPARATOR;
+use const JSON_THROW_ON_ERROR;
+use const PHP_BINARY;
 
 /**
  * Guards the Tier A memory peak budgets.
@@ -36,20 +48,11 @@ use const DIRECTORY_SEPARATOR;
  *
  * So the refusals are planted here rather than assumed: a scenario that overruns,
  * a scenario that reports nothing, and a scenario that dies. Each must be a
- * failure, and the first two used not to be distinguishable from a very frugal
- * request.
- *
- * WORTH KNOWING, and not fixable from a test: the ci.yml step named "Tier A: Run
- * memory peak budgets" runs the three scenario scripts directly with their output
- * sent to /dev/null. Those scripts print a peak and exit 0; they carry no budget.
- * That step therefore catches a scenario that CRASHES and nothing else — the
- * budgets it is named for are enforced one step earlier, by phpbench, through the
- * runner tested here.
+ * failure. A fourth test proves scenarios run under the interpreter settings
+ * phpbench pins, without which a budget depends on the host's php.ini.
  */
 #[CoversNothing]
-#[GuardsGate(gate: 'tests/Benchmark/Scenarios/memory_anonymous.php', plants: 'a scenario overrunning its peak-memory budget, one reporting no measurement at all, and one that cannot run')]
-#[GuardsGate(gate: 'tests/Benchmark/Scenarios/memory_authenticated.php', plants: 'the same three refusals, driven through the MemoryProfileRunner all three scenarios share')]
-#[GuardsGate(gate: 'tests/Benchmark/Scenarios/memory_compliance.php', plants: 'the same three refusals, driven through the MemoryProfileRunner all three scenarios share')]
+#[GuardsGate(gate: 'composer bench:ci', plants: 'a memory scenario overrunning its budget, one reporting no measurement, one that cannot run, and one run without the pinned interpreter settings')]
 final class MemoryBudgetGateTest extends TestCase
 {
     private string $scenarioDir = '';
@@ -170,6 +173,80 @@ final class MemoryBudgetGateTest extends TestCase
             $measured['peak_bytes'],
             'the control scenario reported a zero peak, so this test proves nothing about budgets',
         );
+    }
+
+    /**
+     * The pinned settings reach the scenario process, compared with what this interpreter
+     * reads back under the pins (Xdebug reports `off` as '').
+     */
+    #[Test]
+    public function itRunsScenariosUnderThePinnedInterpreterSettings(): void
+    {
+        $pins = MemoryProfileRunner::pinnedIni();
+        $flags = [];
+
+        foreach ($pins as $key => $value) {
+            $flags[] = '-d';
+            $flags[] = $key . '=' . $value;
+        }
+
+        $pinned = $this->iniSeenBy($flags, array_keys($pins));
+        $host = $this->iniSeenBy([], array_keys($pins));
+        $changed = array_diff_assoc($pinned, $host);
+
+        self::assertNotSame(
+            [],
+            $changed,
+            'the pins change nothing observable on this interpreter, so this test cannot tell a pinned run from an unpinned one',
+        );
+
+        $this->scenario('pinned', '$expected = ' . var_export($changed, true) . ';'
+            . ' $matched = 0;'
+            . ' foreach ($expected as $k => $v) { $matched += (string) ini_get($k) === $v ? 1 : 0; }'
+            . ' echo $matched;');
+
+        $runner = new MemoryProfileRunner(scenarioDir: $this->scenarioDir);
+
+        self::assertSame(
+            count($changed),
+            $runner->run('pinned')['peak_bytes'],
+            'a scenario ran without the runner.php_config phpbench pins, so its budget measures the host php.ini',
+        );
+    }
+
+    /**
+     * The values a fresh interpreter started with these flags reads back.
+     *
+     * @param list<string> $flags
+     * @param list<string> $keys
+     *
+     * @return array<string, string>
+     */
+    private function iniSeenBy(array $flags, array $keys): array
+    {
+        $code = 'echo json_encode(array_map(static fn($k) => (string) ini_get($k), '
+            . var_export(array_combine($keys, $keys), true) . '));';
+        $process = proc_open([PHP_BINARY, ...$flags, '-r', $code], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+
+        self::assertIsResource($process, 'could not start a PHP process to read its settings');
+
+        $stdout = (string) stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($process);
+
+        /** @var mixed $decoded */
+        $decoded = json_decode($stdout, true, 4, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+
+        $values = [];
+
+        foreach ($keys as $key) {
+            self::assertIsString($decoded[$key] ?? null);
+            $values[$key] = $decoded[$key];
+        }
+
+        return $values;
     }
 
     /**

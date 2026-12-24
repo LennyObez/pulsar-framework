@@ -79,14 +79,6 @@ jobs:
         continue-on-error: true
         run: composer bench:ci 2>&1 | tee benchmark-tier-b.txt
 
-      - name: 'Tier B: Run memory peak benchmarks'
-        continue-on-error: true
-        run: |
-          echo "Running memory peak benchmarks..."
-          php tests/Benchmark/Scenarios/memory_anonymous.php
-          php tests/Benchmark/Scenarios/memory_authenticated.php
-          php tests/Benchmark/Scenarios/memory_compliance.php
-
       - name: Upload Tier B results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

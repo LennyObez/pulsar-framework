@@ -422,9 +422,9 @@ blocking and advisory. What blocks is decided per workflow and written in the wo
 
 ### Memory peak measurement
 
-Memory peak budgets use `memory_get_peak_usage(true)` in isolated PHP processes. Each scenario runs in a fresh process to ensure accurate per-scenario peak measurement (the peak value cannot be reset within a running process).
+Each memory scenario runs in its own PHP process, under the interpreter settings phpbench pins for its children (`runner.php_config`: OPcache on, JIT off, Xdebug off), so a budget does not depend on the host's `php.ini`. `MemoryProfileBench` enforces the budgets through `composer bench:ci`.
 
-Implementation: each `tests/Benchmark/Scenarios/memory_*.php` script autoloads, builds the relevant request pipeline, processes one request, and outputs the peak memory in bytes.
+Each `tests/Benchmark/Scenarios/memory_*.php` script loads the autoloader, resets the peak with `memory_reset_peak_usage()`, builds the request pipeline, processes one request, and prints the peak allocation above that baseline in exact bytes (`memory_get_peak_usage()`). The baseline is excluded because a development install's autoloader eagerly includes tooling files that a production install never ships; the budget measures what the request itself allocates.
 
 ### Running benchmarks locally
 
@@ -450,10 +450,8 @@ vendor/bin/phpbench run --config=tools/php/phpbench.json --report=pulsar
 # Run without assertions (for profiling)
 vendor/bin/phpbench run --config=tools/php/phpbench.json --assert=none
 
-# Run memory peak scenarios
-php tests/Benchmark/Scenarios/memory_anonymous.php
-php tests/Benchmark/Scenarios/memory_authenticated.php
-php tests/Benchmark/Scenarios/memory_compliance.php
+# Run the memory peak budgets
+vendor/bin/phpbench run --config=tools/php/phpbench.json --filter=MemoryProfileBench
 
 # Compare against a baseline
 vendor/bin/phpbench run --config=tools/php/phpbench.json --tag=baseline

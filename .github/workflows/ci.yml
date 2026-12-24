@@ -744,13 +744,6 @@ jobs:
         # budgets are, and they have margin to spare over a 20% sample.
         run: composer bench:ci 2>&1 | tee benchmark-tier-a.txt
 
-      - name: 'Tier A: Run memory peak budgets'
-        run: |
-          echo "Running memory peak benchmarks in isolated processes..."
-          php tests/Benchmark/Scenarios/memory_anonymous.php > /dev/null && echo "PASS: memory_anonymous"
-          php tests/Benchmark/Scenarios/memory_authenticated.php > /dev/null && echo "PASS: memory_authenticated"
-          php tests/Benchmark/Scenarios/memory_compliance.php > /dev/null && echo "PASS: memory_compliance"
-
       - name: Run OPcache/JIT/preload profile matrix
         # Deliberately NOT continue-on-error: this gate must block a release
         # on a broken profile matrix. Genuine timing variance is absorbed

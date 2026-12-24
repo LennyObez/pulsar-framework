@@ -205,28 +205,13 @@ final class PipelineGateCoverageTest extends TestCase
     /**
      * Steps that carry `continue-on-error: true`, and so cannot fail the build.
      *
-     * The first two are Tier B nightly benchmarks. That is a defensible design choice -- a
-     * nightly report is not a merge gate -- but the job is named "Tier B: Nightly
-     * Performance Benchmarks" and reads like one, so the exclusion is written down rather
-     * than left to whoever next greps for the budget. If a step ever joins this list,
-     * something that used to block stopped blocking, which is exactly the audited finding
-     * arriving by a different route.
-     *
-     * The third is the `benchmarks/` component suite, and it joined this list by being
-     * REPAIRED rather than relaxed. It piped PHPBench into `tee` in a job that never set
-     * `shell: bash`, so without pipefail the step's exit status was tee's -- always 0. It
-     * could not fail and could not report; the `#[Assert]` budgets in that tree were
-     * discarded by the shell before anything read them. `shell: bash` is set now, and this
-     * entry is the declaration that follows: docs/performance.md has always said the
-     * `benchmarks/` tree is not a merge gate, and those budgets were never calibrated on
-     * shared CI hardware, so a breach marks the step failed-but-tolerated instead of
-     * blocking. See ADR-0072.
+     * Tier B and the `benchmarks/` component suite report rather than gate: their
+     * budgets are not calibrated on shared CI hardware (ADR-0072).
      *
      * @var list<string>
      */
     private const array TOLERATED_STEPS = [
         'benchmark-nightly.yml "Tier B: Run all benchmarks (broader tolerance)"',
-        'benchmark-nightly.yml "Tier B: Run memory peak benchmarks"',
         'ci.yml "Run benchmarks/ suite"',
     ];
 

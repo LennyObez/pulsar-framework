@@ -393,6 +393,13 @@ const REVIEWED = [
                 . 'developer\'s git configuration.',
         ],
     ],
+    'tests/Unit/Tooling/MemoryBudgetGateTest.php' => [
+        'process-spawn' => [
+            'count' => 1,
+            'reason' => 'Reads ini values back from a child PHP started with the pinned -d flags, to '
+                . 'prove the pins reach the scenario process. Array form, [PHP_BINARY, <flags>, -r, <code>].',
+        ],
+    ],
     'tests/Unit/Tooling/KernelBootSmokeGateTest.php' => [
         'process-spawn' => [
             'count' => 1,
