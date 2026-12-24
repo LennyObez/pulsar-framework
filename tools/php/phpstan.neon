@@ -124,6 +124,10 @@ parameters:
         - stubs/GooglePubSub.php
         - stubs/PsySH.php
         - stubs/RoadRunner.php
+    # A built-in class is corrected through stubFiles: PHPStan's own declaration of
+    # Random\Randomizer omits the RandomException its engine-backed methods raise.
+    stubFiles:
+        - stubs/RandomRandomizer.php
     # stubs/Grpc.php REPLACES phpstorm-stubs' gRPC stub rather than adding to it, which
     # is why the upstream path is absent above. Two of upstream's declarations are
     # provably wrong against the extension's C source — Server::requestCall()'s arity
@@ -152,6 +156,10 @@ parameters:
     # sweep through every generic-heavy file, for no type
     # safety the current setting does not already provide.
     treatPhpDocTypesAsCertain: false
+    # A call not declared pure is not assumed to return the same value twice. Caches,
+    # memoizers, counters and generators are exactly the code whose second call differs,
+    # and the tests that call them twice are checking that it does.
+    rememberPossiblyImpureFunctionValues: false
     reportUnmatchedIgnoredErrors: true
     ignoreErrors:
         # === Deprecated APIs exercised by their OWN tests ===

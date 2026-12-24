@@ -3,12 +3,12 @@
   "measured": "2026-09-02",
   "ceilings": {
     "tools/php/phpstan-baseline.neon": {
-      "findings": 10,
+      "findings": 9,
       "unit": "sum of `count:` across every ignoreErrors block, because one block can hide many errors",
       "owner": "composer phpstan, via includes: phpstan-baseline.neon in tools/php/phpstan.neon",
-      "raisedFrom": null,
-      "raisedOn": "2026-08-26",
-      "why": "Never raised: 10 is the figure the file held when it was first counted, and it is five blocks, each enumerated with a rationale in the baseline's own header. All 10 are Category A — assertions PHPStan proves tautological because the production return type is narrowed to a literal (AnonymousIdentity::isAuthenticated() is typed false, an authenticated Identity::isAuthenticated() is typed true). The tests still defend the contract: widen the return type and the assertion becomes meaningful again. The four Category B entries that used to sit beside them are gone — they suppressed class.notFound on Psy\\Configuration and Psy\\Shell only because tools/php/stubs/PsySH.php had never been wired into phpstan.neon's scanFiles, and wiring it made the suppressions unnecessary."
+      "raisedFrom": 10,
+      "raisedOn": "2026-10-07",
+      "why": "Lowered from 10 to 9: the block holding IdentityTest's assertSame(true, true) no longer matches once rememberPossiblyImpureFunctionValues is off, so it was removed. The 9 that remain are four blocks, all Category A — assertions PHPStan proves tautological because the production return type is narrowed to a literal (AnonymousIdentity::isAuthenticated() is typed false, an authenticated Identity::isAuthenticated() is typed true). The tests still defend the contract: widen the return type and the assertion becomes meaningful again."
     },
     "tools/php/substitutability-baseline.json": {
       "findings": 1292,

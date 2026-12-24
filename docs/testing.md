@@ -590,7 +590,11 @@ Key settings in `tools/php/phpunit.xml`:
 
 ```xml
 <phpunit
-    executionOrder="depends,defects"   <!-- Run failed tests first, respect @depends -->
+    executionOrder="defects"           <!-- Run failed tests first -->
+    resolveDependencies="true"         <!-- Respect #[Depends] -->
+    failOnPhpunitDeprecation="true"    <!-- A deprecated PHPUnit setting fails the run -->
+    failOnDeprecation="true"           <!-- So does a deprecation the code raises -->
+    failOnNotice="true"
     failOnRisky="true"                 <!-- createMock without expects = risky = fail -->
     failOnWarning="true"               <!-- Deprecation warnings are failures -->
     beStrictAboutOutputDuringTests="true"> <!-- No echo/print in tests -->

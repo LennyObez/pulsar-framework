@@ -111257,6 +111257,12 @@
                     "static": true,
                     "inherited_from": "PHPUnit\\Framework\\Assert"
                 },
+                "attempt": {
+                    "params": [],
+                    "return": "int",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
                 "callback": {
                     "params": [
                         "callable $callback"
@@ -111566,6 +111572,12 @@
                     "static": true,
                     "inherited_from": "PHPUnit\\Framework\\Assert"
                 },
+                "isInIsolation": {
+                    "params": [],
+                    "return": "bool",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
                 "isInfinite": {
                     "params": [],
                     "return": "PHPUnit\\Framework\\Constraint\\IsInfinite",
@@ -111744,6 +111756,12 @@
                     "static": true,
                     "inherited_from": "PHPUnit\\Framework\\Assert"
                 },
+                "maxAttempts": {
+                    "params": [],
+                    "return": "int",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
                 "name": {
                     "params": [],
                     "return": "string",
@@ -111777,6 +111795,12 @@
                     "static": false,
                     "inherited_from": "PHPUnit\\Framework\\TestCase"
                 },
+                "preservesGlobalState": {
+                    "params": [],
+                    "return": "bool",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
                 "providedData": {
                     "params": [],
                     "return": "array",
@@ -111795,6 +111819,12 @@
                         "PHPUnit\\Framework\\MockObject\\MockObject $mockObject"
                     ],
                     "return": "void",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
+                "repetition": {
+                    "params": [],
+                    "return": "int",
                     "static": false,
                     "inherited_from": "PHPUnit\\Framework\\TestCase"
                 },
@@ -111822,8 +111852,23 @@
                     "static": false,
                     "inherited_from": "PHPUnit\\Framework\\TestCase"
                 },
-                "runBare": {
+                "runLifecycle": {
                     "params": [],
+                    "return": "void",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
+                "runsTestInSeparateProcess": {
+                    "params": [],
+                    "return": "bool",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
+                "setAttempt": {
+                    "params": [
+                        "int $attempt",
+                        "int $maxAttempts"
+                    ],
                     "return": "void",
                     "static": false,
                     "inherited_from": "PHPUnit\\Framework\\TestCase"
@@ -111917,6 +111962,15 @@
                     "static": false,
                     "inherited_from": "PHPUnit\\Framework\\TestCase"
                 },
+                "setRepetition": {
+                    "params": [
+                        "int $repetition",
+                        "int $totalRepetitions"
+                    ],
+                    "return": "void",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
                 "setResult": {
                     "params": [
                         "mixed $result"
@@ -111928,6 +111982,14 @@
                 "setRunTestInSeparateProcess": {
                     "params": [
                         "bool $runTestInSeparateProcess"
+                    ],
+                    "return": "void",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
+                "setStatus": {
+                    "params": [
+                        "PHPUnit\\Framework\\TestStatus\\TestStatus $status"
                     ],
                     "return": "void",
                     "static": false,
@@ -112015,6 +112077,12 @@
                 "toString": {
                     "params": [],
                     "return": "string",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
+                "totalRepetitions": {
+                    "params": [],
+                    "return": "int",
                     "static": false,
                     "inherited_from": "PHPUnit\\Framework\\TestCase"
                 },
@@ -115202,6 +115270,12 @@
                     "static": true,
                     "inherited_from": "PHPUnit\\Framework\\Assert"
                 },
+                "attempt": {
+                    "params": [],
+                    "return": "int",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
                 "callback": {
                     "params": [
                         "callable $callback"
@@ -115511,6 +115585,12 @@
                     "static": true,
                     "inherited_from": "PHPUnit\\Framework\\Assert"
                 },
+                "isInIsolation": {
+                    "params": [],
+                    "return": "bool",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
                 "isInfinite": {
                     "params": [],
                     "return": "PHPUnit\\Framework\\Constraint\\IsInfinite",
@@ -115689,6 +115769,12 @@
                     "static": true,
                     "inherited_from": "PHPUnit\\Framework\\Assert"
                 },
+                "maxAttempts": {
+                    "params": [],
+                    "return": "int",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
                 "name": {
                     "params": [],
                     "return": "string",
@@ -115722,6 +115808,12 @@
                     "static": false,
                     "inherited_from": "PHPUnit\\Framework\\TestCase"
                 },
+                "preservesGlobalState": {
+                    "params": [],
+                    "return": "bool",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
                 "providedData": {
                     "params": [],
                     "return": "array",
@@ -115740,6 +115832,12 @@
                         "PHPUnit\\Framework\\MockObject\\MockObject $mockObject"
                     ],
                     "return": "void",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
+                "repetition": {
+                    "params": [],
+                    "return": "int",
                     "static": false,
                     "inherited_from": "PHPUnit\\Framework\\TestCase"
                 },
@@ -115767,8 +115865,23 @@
                     "static": false,
                     "inherited_from": "PHPUnit\\Framework\\TestCase"
                 },
-                "runBare": {
+                "runLifecycle": {
                     "params": [],
+                    "return": "void",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
+                "runsTestInSeparateProcess": {
+                    "params": [],
+                    "return": "bool",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
+                "setAttempt": {
+                    "params": [
+                        "int $attempt",
+                        "int $maxAttempts"
+                    ],
                     "return": "void",
                     "static": false,
                     "inherited_from": "PHPUnit\\Framework\\TestCase"
@@ -115862,6 +115975,15 @@
                     "static": false,
                     "inherited_from": "PHPUnit\\Framework\\TestCase"
                 },
+                "setRepetition": {
+                    "params": [
+                        "int $repetition",
+                        "int $totalRepetitions"
+                    ],
+                    "return": "void",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
                 "setResult": {
                     "params": [
                         "mixed $result"
@@ -115873,6 +115995,14 @@
                 "setRunTestInSeparateProcess": {
                     "params": [
                         "bool $runTestInSeparateProcess"
+                    ],
+                    "return": "void",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
+                "setStatus": {
+                    "params": [
+                        "PHPUnit\\Framework\\TestStatus\\TestStatus $status"
                     ],
                     "return": "void",
                     "static": false,
@@ -115960,6 +116090,12 @@
                 "toString": {
                     "params": [],
                     "return": "string",
+                    "static": false,
+                    "inherited_from": "PHPUnit\\Framework\\TestCase"
+                },
+                "totalRepetitions": {
+                    "params": [],
+                    "return": "int",
                     "static": false,
                     "inherited_from": "PHPUnit\\Framework\\TestCase"
                 },

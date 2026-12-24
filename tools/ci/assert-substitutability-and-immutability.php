@@ -1201,7 +1201,7 @@ final class FileVisitor extends NodeVisitorAbstract
     /**
      * Record the writes a call performs through its by-reference arguments.
      *
-     * @param array<Node\Arg|Node\VariadicPlaceholder>                                        $args
+     * @param array<Node\Arg|Node\ArgPlaceholder|Node\VariadicPlaceholder>                    $args
      * @param array{positions: array<int, true>, names: array<string, int>, variadicFrom: int|null} $signature
      */
     private function applyByReferenceSignature(array $args, array $signature, int $line): void
@@ -1211,48 +1211,71 @@ final class FileVisitor extends NodeVisitorAbstract
         }
 
         foreach (array_values($args) as $index => $argument) {
-            // `f(...)` — a first-class callable reference. Nothing is passed and
-            // nothing is written; the call happens wherever the closure ends up.
+            // `?` in a partial application holds its position and passes nothing.
+            if ($argument instanceof Node\ArgPlaceholder) {
+                continue;
+            }
+
+            // `...` ends the list: no argument follows it, and nothing is passed in its place.
             if (!$argument instanceof Node\Arg) {
                 return;
             }
 
             if ($argument->unpack) {
                 if ($this->expressionReachesAProperty($argument->value)) {
-                    $class = $this->currentClass();
-                    $this->collector->dynamic[] = [
-                        'file' => $this->file,
-                        'line' => $line,
-                        'class' => $class->fqcn ?? '(function scope)',
-                        'detail' => 'a property is spread into a call that takes an argument by reference, '
-                            . 'so which parameter it lands on cannot be determined here',
-                    ];
+                    $this->recordDynamicWrite(
+                        $line,
+                        'a property is spread into a call that takes an argument by reference, '
+                        . 'so which parameter it lands on cannot be determined here',
+                    );
                 }
 
                 return;
             }
 
-            $position = $argument->name === null
-                ? $index
-                : ($signature['names'][$argument->name->toString()] ?? null);
-
-            if ($position === null) {
-                continue;
-            }
-
-            $byReference = isset($signature['positions'][$position])
-                || ($signature['variadicFrom'] !== null && $position >= $signature['variadicFrom']);
-
-            if ($byReference && !$this->isValueNotATarget($argument->value)) {
+            if ($this->isWrittenByCallee($argument, $index, $signature)) {
                 $this->collectWriteTargets($argument->value, 'by-ref-arg', $line);
             }
         }
     }
 
     /**
+     * Whether the callee writes an argument: it is a target, and lands on a parameter taken by reference.
+     *
+     * @param array{positions: array<int, true>, names: array<string, int>, variadicFrom: int|null} $signature
+     */
+    private function isWrittenByCallee(Node\Arg $argument, int $index, array $signature): bool
+    {
+        $position = $argument->name === null
+            ? $index
+            : ($signature['names'][$argument->name->toString()] ?? null);
+
+        if ($position === null || $this->isValueNotATarget($argument->value)) {
+            return false;
+        }
+
+        return isset($signature['positions'][$position])
+            || ($signature['variadicFrom'] !== null && $position >= $signature['variadicFrom']);
+    }
+
+    /**
+     * Report a write that reading this file cannot attribute to a property.
+     */
+    private function recordDynamicWrite(int $line, string $detail): void
+    {
+        $class = $this->currentClass();
+        $this->collector->dynamic[] = [
+            'file' => $this->file,
+            'line' => $line,
+            'class' => $class->fqcn ?? '(function scope)',
+            'detail' => $detail,
+        ];
+    }
+
+    /**
      * Hold on to a call that passes a property to a callee declared in this tree.
      *
-     * @param array<Node\Arg|Node\VariadicPlaceholder> $args
+     * @param array<Node\Arg|Node\ArgPlaceholder|Node\VariadicPlaceholder> $args
      */
     private function recordDeferredByRefCall(
         string $calleeKind,
@@ -1265,24 +1288,52 @@ final class FileVisitor extends NodeVisitorAbstract
             // `$object->{$name}($this->rows)`. The callee is chosen at runtime, so its
             // signature is not a fact about this file at all.
             if ($this->argumentsReachAProperty($args)) {
-                $class = $this->currentClass();
-                $this->collector->dynamic[] = [
-                    'file' => $this->file,
-                    'line' => $line,
-                    'class' => $class->fqcn ?? '(function scope)',
-                    'detail' => 'a property is passed to a call whose callee is named at runtime, so '
-                        . 'whether that argument is taken by reference is unknown',
-                ];
+                $this->recordDynamicWrite(
+                    $line,
+                    'a property is passed to a call whose callee is named at runtime, so '
+                    . 'whether that argument is taken by reference is unknown',
+                );
             }
 
             return;
         }
 
+        $captured = $this->capturedArguments($args, $line);
+
+        if ($captured === []) {
+            return;
+        }
+
+        $this->collector->byRefCalls[] = new PendingByRefCall(
+            $calleeKind,
+            $receiverType,
+            strtolower($callee),
+            $captured,
+            $this->file,
+            $line,
+            $this->currentClass()?->fqcn,
+        );
+    }
+
+    /**
+     * The arguments that hand a property to the callee, each with the writes it would perform. A spread or
+     * `...` anywhere in the list yields none.
+     *
+     * @param array<Node\Arg|Node\ArgPlaceholder|Node\VariadicPlaceholder> $args
+     *
+     * @return list<array{position: int, name: string|null, writes: list<PendingWrite>}>
+     */
+    private function capturedArguments(array $args, int $line): array
+    {
         $captured = [];
 
         foreach (array_values($args) as $index => $argument) {
+            if ($argument instanceof Node\ArgPlaceholder) {
+                continue;
+            }
+
             if (!$argument instanceof Node\Arg || $argument->unpack) {
-                return;
+                return [];
             }
 
             if ($this->isValueNotATarget($argument->value) || !$this->expressionReachesAProperty($argument->value)) {
@@ -1302,19 +1353,7 @@ final class FileVisitor extends NodeVisitorAbstract
             ];
         }
 
-        if ($captured === []) {
-            return;
-        }
-
-        $this->collector->byRefCalls[] = new PendingByRefCall(
-            $calleeKind,
-            $receiverType,
-            strtolower($callee),
-            $captured,
-            $this->file,
-            $line,
-            $this->currentClass()?->fqcn,
-        );
+        return $captured;
     }
 
     /**
@@ -1343,7 +1382,7 @@ final class FileVisitor extends NodeVisitorAbstract
     }
 
     /**
-     * @param array<Node\Arg|Node\VariadicPlaceholder> $args
+     * @param array<Node\Arg|Node\ArgPlaceholder|Node\VariadicPlaceholder> $args
      */
     private function argumentsReachAProperty(array $args): bool
     {

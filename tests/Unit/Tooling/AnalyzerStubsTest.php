@@ -64,6 +64,13 @@ final class AnalyzerStubsTest extends TestCase
                 . '"s!ss" (src/php/ext/grpc/server_credentials.c). Believing either would have meant editing '
                 . 'correct code to match an incorrect description.',
         ],
+        'RandomRandomizer.php' => [
+            'replaces' => 'random/random.php',
+            'reason' => 'The bundled declarations of Random\\Randomizer state no exception, yet every '
+                . 'engine-backed method propagates what the engine raises, and Engine\\Secure raises '
+                . 'Random\\RandomException when the OS CSPRNG fails (php_random_bytes_throw, '
+                . 'ext/random/engine_secure.c; documented as "any Throwable thrown by Engine::generate()").',
+        ],
     ];
 
     /**
