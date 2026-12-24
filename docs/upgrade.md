@@ -14,7 +14,7 @@ Until 1.0.0, a change lands only if it repairs something this release already sh
 
 ## Upgrading from 1.0.0-rc.11 to 1.0.0-rc.12
 
-rc.12 publishes the compliance control engine as public API: `Pulsar\Compliance\Control\*`, `Pulsar\Compliance\Probe\*` and `Pulsar\Compliance\Evidence\*` are marked `#[Api]` since 1.0.0-rc.12. None of those types appear in the rc.11 API snapshot, so **coming from a released rc.11, the sections on `probed()`, `reach()` and `CapabilityProbe` describe additions and cannot break your code**. Two sections do break rc.11 code: the `ResilienceConfig` constructor, if you pass `$unknownKeys` by position, and the removal of `EnvironmentInterface`, if you type-hint it. The section on the assessment changes behaviour, not API.
+rc.12 publishes the compliance control engine as public API: `Pulsar\Compliance\Control\*`, `Pulsar\Compliance\Probe\*` and `Pulsar\Compliance\Evidence\*` are marked `#[Api]` since 1.0.0-rc.12. None of those types appear in the rc.11 API snapshot, so **coming from a released rc.11, the sections on `probed()`, `reach()` and `CapabilityProbe` describe additions and cannot break your code**. Three sections of this chapter do break rc.11 code: the `ResilienceConfig` constructor, if you pass `$unknownKeys` by position; the removal of `EnvironmentInterface`, if you type-hint it; and `pulsar/auth` replacing `pulsar/oauth2`, `pulsar/social-sso` and `pulsar/webauthn`, if you use one of the three. [Behavioural changes admitted under the critical-defect clause](#behavioural-changes-admitted-under-the-critical-defect-clause) and the changelog list the others. The section on the assessment changes behaviour, not API.
 
 They do break code written against an rc.12 pre-release — a `dev-` requirement, or a checkout of the release branch — because the engine changed shape while it was being built. Read on before you pull if you have ever written a `ControlDeclaration::probed(...)` call, called `ProbeVerdict::reach(...)`, or typed anything against `Pulsar\Compliance\Probe\CapabilityProbe`.
 
@@ -107,6 +107,65 @@ It was `#[Api(since: '1.0.0')]` in rc.11 and promised extensions scoped access t
 **Affected:** code that type-hints the interface. No application could have received an instance, so nothing that ran behaves differently.
 
 **Instead:** request the `Pulsar\Config\Environment` service, which `ExtensionCapability::EnvRead` gates at the container, and keep secrets out of the environment of any process that loads untrusted extensions.
+
+### `pulsar/oauth2`, `pulsar/social-sso` and `pulsar/webauthn` are replaced by `pulsar/auth`
+
+The three extensions are removed and `pulsar/auth` (`"replaces"` in its manifest) carries their code. Nothing reads `replaces` to migrate a deployment, so each step below is yours.
+
+**Enable the new package.** In `config/extensions.php`, replace `'pulsar/social-sso' => ['tier' => 'core']` (and any entry for `pulsar/oauth2` or `pulsar/webauthn`) with `'pulsar/auth' => ['tier' => 'core']`.
+
+**Review the configuration.** `extensions/auth/config/auth.php` is read at boot, and its sections carry the rc.11 keys unchanged:
+
+| rc.11 file                                    | `auth.php` section |
+| --------------------------------------------- | ------------------ |
+| `extensions/oauth2/config/oauth2.php`         | `oauth2`           |
+| `extensions/social-sso/config/social-sso.php` | `social`           |
+| `extensions/webauthn/config/webauthn.php`     | `webauthn`         |
+
+To change a value, copy that file to your application's `config/auth.php`. It replaces the extension's file as a whole rather than merging into it, so keep all three sections. Check every value you carry over: each one takes effect at boot.
+
+**Rename the namespaces.**
+
+| rc.11                                                        | rc.12                                                            |
+| ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `Pulsar\Extension\OAuth2\`                                   | `Pulsar\Extension\Auth\OAuth2\`                                  |
+| `Pulsar\Extension\SocialSso\`                                | `Pulsar\Extension\Auth\Social\`                                  |
+| `Pulsar\Extension\WebAuthn\`                                 | `Pulsar\Extension\Auth\WebAuthn\`                                |
+| `Pulsar\Extension\OAuth2\Adapter\LeagueAuthorizationServer`  | `Pulsar\Extension\Auth\OAuth2\Adapter\OAuth2AuthorizationServer` |
+| `OAuth2Extension`, `SocialSsoExtension`, `WebAuthnExtension` | `Pulsar\Extension\Auth\AuthExtension`                            |
+| their three service providers                                | `Pulsar\Extension\Auth\AuthServiceProvider`                      |
+
+**Resolve the SSO gateway by its interface.** The manifest now provides `SsoGatewayInterface`; the container still binds `SsoGateway` as well.
+
+**Check the routes you rely on.**
+
+- `/oauth/authorize`, `/oauth/token`, `/oauth/introspect`, `/oauth/revoke`, `/.well-known/openid-configuration` and `/.well-known/jwks.json` are unchanged.
+- `/oauth/userinfo` is registered only once the application binds `UserClaimsProviderInterface`, which maps a subject to its claims.
+- The seven `/webauthn/*` routes are no longer registered: each needs the caller's session and identity, which the extension does not own. Register them in the application against your session and user store, and reach the ceremonies through `WebAuthnServerInterface`.
+
+### `pulsar/opentelemetry` and `pulsar/observability-export` are deprecated in favour of `pulsar/observability`
+
+Both still ship in rc.12, so nothing breaks yet; `pulsar/observability` (`"replaces"` in its manifest) carries their behaviour under `Pulsar\Extension\Observability\`. Enable `'pulsar/observability' => ['tier' => 'core']` in `config/extensions.php`, then move your imports:
+
+| Deprecated                                           | Replacement                                |
+| ---------------------------------------------------- | ------------------------------------------ |
+| `OpenTelemetry\Bridge\*`                             | `Observability\Tracing\Bridge\*`           |
+| `OpenTelemetry\Sampling\*`                           | `Observability\Tracing\Sampling\*`         |
+| `OpenTelemetry\Cardinality\*`                        | `Observability\Tracing\Cardinality\*`      |
+| `OpenTelemetry\Instrumentation\*`                    | `Observability\Tracing\Instrumentation\*`  |
+| `OpenTelemetry\Noop\*`                               | `Observability\Tracing\Noop\*`             |
+| `OpenTelemetry\Propagation\*`                        | `Observability\Tracing\Propagation\*`      |
+| `OpenTelemetry\Config\OpenTelemetryConfig`           | `Observability\Config\ObservabilityConfig` |
+| `OpenTelemetry\Config\OtlpTracesConfig`              | `Observability\Config\TracingConfig`       |
+| `OpenTelemetry\Config\OtlpMetricsConfig`             | `Observability\Config\MetricsConfig`       |
+| `OpenTelemetry\Config\OtlpLogsConfig`                | `Observability\Config\LogsConfig`          |
+| other `OpenTelemetry\Config\*`                       | `Observability\Config\*`                   |
+| `OpenTelemetry\OpenTelemetryExtension`               | `Observability\ObservabilityExtension`     |
+| `ObservabilityExport\ObservabilityExportExtension`   | `Observability\ObservabilityExtension`     |
+| `ObservabilityExport\Span\*`, `Metrics\*`, `Error\*` | `Observability\Export\JsonLines\*`         |
+| `ObservabilityExport\Schema\*`                       | `Observability\Export\JsonLines\Schema\*`  |
+
+Every name above is relative to `Pulsar\Extension\`. The full mapping, internal classes included, is in each extension's `DEPRECATED.md`. Remove the two old entries from `config/extensions.php` once nothing imports them.
 
 ## Breaking changes summary
 
