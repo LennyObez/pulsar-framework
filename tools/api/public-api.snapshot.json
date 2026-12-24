@@ -120576,7 +120576,6 @@
         "Pulsar\\Extension\\Studio\\Internal\\Diagnostics\\ProcessGitLogReader",
         "Pulsar\\Extension\\Studio\\Internal\\Diagnostics\\SlowQueryAlert",
         "Pulsar\\Extension\\Studio\\Internal\\Diagnostics\\SlowQueryRecord",
-        "Pulsar\\Extension\\Studio\\Internal\\Diagnostics\\SubprocessRunnerAdapter",
         "Pulsar\\Extension\\Studio\\Internal\\StudioModuleRegistry",
         "Pulsar\\Extension\\Studio\\Security\\AllowlistChecker",
         "Pulsar\\Extension\\Studio\\Security\\ProductionSafetyMode",

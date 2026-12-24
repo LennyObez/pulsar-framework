@@ -1,6 +1,5 @@
 {
   "Pulsar\\Config\\ConfigManager": "ServiceRestrictionMap names it as a string key of the sandbox policy table, mapping the service id to the capability that grants it; nothing resolves or imports it",
   "Pulsar\\Core\\Wiring\\ServiceWiringInterface": "SandboxReach names it as a string in the list of composition-root fragments a sandboxed extension may never obtain; nothing resolves or imports it",
-  "Pulsar\\Extension\\McpServer\\Internal\\Subprocess\\SubprocessRunner": "Studio's SubprocessRunnerAdapter imports another extension's Internal class, which ADR-0009 forbids; the entry goes with the adapter",
   "Pulsar\\Tests\\Unit": "MakeTestCommand writes the Pulsar\\Tests\\Unit namespace as text into the test files it scaffolds; it is output, not a reference"
 }

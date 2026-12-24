@@ -492,7 +492,6 @@
     "q1|extensions/studio/src/Console/Storage/EncryptedEventStore.php|165|Pulsar\\Extension\\Studio\\Console\\Storage\\SqliteEventStore",
     "q1|extensions/studio/src/Console/Storage/SqliteEventStore.php|55|Pulsar\\Observability\\Metrics\\MetricRegistry",
     "q1|extensions/studio/src/FiberScopedContextProvider.php|48|Pulsar\\Extension\\Studio\\ContextScope",
-    "q1|extensions/studio/src/Internal/Diagnostics/SubprocessRunnerAdapter.php|24|Pulsar\\Extension\\McpServer\\Internal\\Subprocess\\SubprocessRunner",
     "q1|extensions/studio/src/Server/Controller/BenchmarkApiController.php|49|Pulsar\\Extension\\Studio\\Console\\Aggregation\\DashboardAggregator",
     "q1|extensions/studio/src/Server/Controller/BenchmarkController.php|27|Pulsar\\Extension\\Studio\\Console\\Aggregation\\DashboardAggregator",
     "q1|extensions/studio/src/Server/Controller/ConsoleOverviewController.php|27|Pulsar\\Extension\\Studio\\Console\\Aggregation\\DashboardAggregator",
