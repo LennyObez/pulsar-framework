@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Pulsar\Tests\Unit\Integrity\Negative;
 
 use Override;
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Pulsar\Tests\Support\FilesystemTestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
@@ -30,7 +30,7 @@ use function version_compare;
  * drifted in one of the ways the originals drifted, and watches the corresponding rule
  * name it.
  */
-#[CoversClass(ToolchainPinScanner::class)]
+#[CoversNothing]
 #[GuardsGate(
     gate: 'ToolchainPinningTest::thePinFilesExistAndCarryAnExactVersion',
     plants: 'a checkout whose .php-version names a minor line and whose .nvmrc is missing',

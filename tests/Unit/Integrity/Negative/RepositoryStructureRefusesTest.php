@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Pulsar\Tests\Unit\Integrity\Negative;
 
 use Override;
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Pulsar\Tests\Support\FilesystemTestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
@@ -34,7 +34,7 @@ use function in_array;
  * ratchet asks git what is *tracked*, not the filesystem what is present, so a fixture
  * that only wrote files would exercise a different rule than the one that ships.
  */
-#[CoversClass(DocumentedStructureScanner::class)]
+#[CoversNothing]
 #[GuardsGate(
     gate: 'RepositoryStructureTest::everyTrackedTopLevelDirectoryIsDocumented',
     plants: 'a tracked top-level directory the fixture page draws no entry for',

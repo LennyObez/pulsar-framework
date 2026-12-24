@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Runner;
 
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Tests\Runner\RestoresBasePathAnchorExtension;
@@ -39,7 +39,7 @@ use const PHP_BINARY;
  * `PreparationStarted` relative to `setUp()` and `tearDown()` — PHPUnit's own
  * behaviour, which this repository does not get to assert about itself.
  */
-#[CoversClass(RestoresBasePathAnchorExtension::class)]
+#[CoversNothing]
 final class RestoresBasePathAnchorExtensionTest extends TestCase
 {
     use PlantsDefectsForGates;

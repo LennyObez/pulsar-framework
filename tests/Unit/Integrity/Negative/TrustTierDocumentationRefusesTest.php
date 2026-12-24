@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Integrity\Negative;
 
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Extensibility\CapabilityPolicy;
@@ -34,7 +34,7 @@ use function implode;
  * what lifting it out of the test class bought: a drifted table can be handed to the same
  * code that reads the real one.
  */
-#[CoversClass(TrustTierTableScanner::class)]
+#[CoversNothing]
 #[GuardsGate(
     gate: 'TrustTierDocumentationTest::everyCapabilityRowMatchesThePolicy',
     plants: 'an ADR matrix row granting ContainerWrite to every tier, and a matrix with no row for a capability the policy grants',

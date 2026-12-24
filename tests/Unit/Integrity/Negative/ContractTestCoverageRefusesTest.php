@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Pulsar\Tests\Unit\Integrity\Negative;
 
 use Override;
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Pulsar\Tests\Support\FilesystemTestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
@@ -27,7 +27,7 @@ use function implode;
  * class, a contract test, and no `#[CoversClass]` anywhere — plus each arrangement the
  * rule must accept.
  */
-#[CoversClass(ContractCoverageScanner::class)]
+#[CoversNothing]
 #[GuardsGate(
     gate: 'ContractTestCoverageTest::everyContractTestedInterfaceHasACoveredImplementation',
     plants: 'an interface exercised only by a CoversNothing contract test, whose sole shipped implementation no test declares covering',

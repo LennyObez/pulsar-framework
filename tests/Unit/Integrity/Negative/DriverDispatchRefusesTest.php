@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Pulsar\Tests\Unit\Integrity\Negative;
 
 use Override;
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Pulsar\Tests\Support\FilesystemTestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
@@ -29,7 +29,7 @@ use function implode;
  * `--untracked` from the scanner turns `itSeesADispatchSiteThatIsNotCommittedYet` red,
  * which is the property that could not exist while the root was hard-wired.
  */
-#[CoversClass(DriverDispatchScanner::class)]
+#[CoversNothing]
 #[GuardsGate(
     gate: 'DriverDispatchRatchetTest::noNewCodeDecidesBehaviourByNamingAnEngine',
     plants: 'a fixture repository with two engine-dispatch sites the baseline does not list, one of them uncommitted',

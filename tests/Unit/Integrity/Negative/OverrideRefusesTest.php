@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Integrity\Negative;
 
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Pulsar\Tests\Support\FilesystemTestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
@@ -40,7 +40,7 @@ use const DIRECTORY_SEPARATOR;
  * overrides anything — answers false where it must. A predicate that said "yes" to
  * everything would silence this rule even on a PHP that allowed the annotation.
  */
-#[CoversClass(OverrideScanner::class)]
+#[CoversNothing]
 #[GuardsGate(
     gate: 'OverrideCorrectnessTest::all_override_methods_actually_override',
     plants: 'the stale-annotation defect in a subprocess, establishing that PHP refuses to compile it; and a non-overriding method fed to the predicate the rule computes itself',

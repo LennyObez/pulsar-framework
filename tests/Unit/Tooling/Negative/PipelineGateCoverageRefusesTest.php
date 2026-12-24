@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Tooling\Negative;
 
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
@@ -35,8 +35,7 @@ use function in_array;
     gate: 'PipelineGateCoverageTest::everyGateHasBeenWatchedRefusing',
     plants: 'a fixture repository whose composer qa leaf runs a checker no #[GuardsGate] names, a declaration made only in prose, a negative test with its refusal deleted, and a gate hidden behind continue-on-error',
 )]
-#[CoversClass(GateInventory::class)]
-#[CoversClass(Gate::class)]
+#[CoversNothing]
 final class PipelineGateCoverageRefusesTest extends TestCase
 {
     use PlantsDefectsForGates;

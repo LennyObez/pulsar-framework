@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Integrity\Negative;
 
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Pulsar\Tests\Support\FilesystemTestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
@@ -27,7 +27,7 @@ use function implode;
  * the scan could only read this one, where they are already gone. So each shape a copy
  * can take is planted here and the rule is watched naming it.
  */
-#[CoversClass(SecondDefinitionScanner::class)]
+#[CoversNothing]
 #[GuardsGate(
     gate: 'CompositionRootsAuthorityTest::noSecondDefinitionExists',
     plants: 'a src/ class and a tools/ script each redeclaring the composition-root list',

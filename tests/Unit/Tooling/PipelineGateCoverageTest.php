@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Tooling;
 
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Pulsar\Tests\Unit\Tooling\Support\Gate;
 use Pulsar\Tests\Unit\Tooling\Support\GateInventory;
 use Pulsar\Tests\Unit\Tooling\Support\PipelineStep;
 
@@ -75,9 +74,7 @@ use function str_contains;
  * negative test whose failing case is deleted and whose passing case survives no longer
  * observes a refusal, and stops satisfying the declaration it makes.
  */
-#[CoversClass(GateInventory::class)]
-#[CoversClass(Gate::class)]
-#[CoversClass(PipelineStep::class)]
+#[CoversNothing]
 final class PipelineGateCoverageTest extends TestCase
 {
     /**

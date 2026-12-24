@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Integrity\Negative;
 
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Pulsar\Tests\Support\FilesystemTestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
@@ -26,7 +26,7 @@ use function implode;
  * nobody watches fail. So the tree below contains the fault, in each shape it takes, and
  * each shape the rule must ignore.
  */
-#[CoversClass(AutoloadableSymbolScanner::class)]
+#[CoversNothing]
 #[GuardsGate(
     gate: 'AutoloadableSymbolsTest::everySymbolReferencedAcrossFilesIsAutoloadable',
     plants: 'a second class hidden in a file named after the first, named by a sibling through an import and through the shared namespace',

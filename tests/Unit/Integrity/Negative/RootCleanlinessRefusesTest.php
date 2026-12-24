@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Pulsar\Tests\Unit\Integrity\Negative;
 
 use Override;
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Pulsar\Tests\Support\FilesystemTestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
@@ -29,7 +29,7 @@ use function in_array;
  * present — so a fixture that only wrote a file would exercise a different rule than the
  * one that ships, and would still pass if the scan were changed to read the directory.
  */
-#[CoversClass(RootFileScanner::class)]
+#[CoversNothing]
 #[GuardsGate(
     gate: 'RootCleanlinessTest::onlyExpectedFilesAreTrackedAtTheRoot',
     plants: 'a scratch file committed at the root of a fixture repository, absent from the allowlist',

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Integrity\Negative;
 
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Pulsar\Tests\Support\FilesystemTestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
@@ -12,7 +12,6 @@ use Pulsar\Tests\Unit\Integrity\ArchitectureRulesTest;
 use Pulsar\Tests\Unit\Integrity\Support\DeptracCoverage;
 use Pulsar\Tests\Unit\Integrity\Support\ImportAnalyzer;
 use Pulsar\Tests\Unit\Integrity\Support\PlantsFiles;
-use Pulsar\Tests\Unit\Integrity\Support\VendorPolicy;
 
 use function implode;
 
@@ -31,8 +30,7 @@ use function implode;
  * therefore the control was reported as implemented. The rule now reads a list collected
  * with its own prefixes, and this file is what would notice if it stopped.
  */
-#[CoversClass(VendorPolicy::class)]
-#[CoversClass(DeptracCoverage::class)]
+#[CoversNothing]
 #[GuardsGate(
     gate: 'ArchitectureRulesTest::competitor_framework_imports_are_forbidden_in_production_code',
     plants: 'a production file importing Symfony, Illuminate and Doctrine',

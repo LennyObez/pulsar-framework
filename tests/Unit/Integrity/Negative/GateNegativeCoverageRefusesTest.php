@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Integrity\Negative;
 
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Pulsar\Tests\Support\FilesystemTestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
@@ -30,7 +30,7 @@ use function implode;
  * planted as well: a docblock that mentions the attribute, and an exemption for a rule
  * that no longer exists.
  */
-#[CoversClass(GateCoverageIndex::class)]
+#[CoversNothing]
 #[GuardsGate(
     gate: 'GateNegativeCoverageTest::everyRatchetRuleHasBeenWatchedRefusing',
     plants: 'a fixture repository holding a ratchet whose rule no #[GuardsGate] anywhere claims',

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Integrity;
 
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Tests\Unit\Integrity\Support\GateCoverageIndex;
@@ -35,7 +35,7 @@ use function implode;
  * below rather than quietly satisfied. That is the point of the exercise: the honest
  * answer to "can this gate fail" is sometimes no, and no is a finding.
  */
-#[CoversClass(GateCoverageIndex::class)]
+#[CoversNothing]
 final class GateNegativeCoverageTest extends TestCase
 {
     /**

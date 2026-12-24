@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Integrity\Negative;
 
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Pulsar\Tests\Support\FilesystemTestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
@@ -38,8 +38,7 @@ use const DIRECTORY_SEPARATOR;
  * changed something and nothing changed — and the fixture beside this file violates it
  * on purpose.
  */
-#[CoversClass(NoDiscardScanner::class)]
-#[CoversClass(ReflectedClassIndex::class)]
+#[CoversNothing]
 #[GuardsGate(
     gate: 'NoDiscardCorrectnessTest::with_methods_on_readonly_classes_have_no_discard',
     plants: 'a readonly fixture class whose withLabel() returns self and carries no attribute',
