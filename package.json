@@ -4,19 +4,21 @@
   "type": "module",
   "packageManager": "pnpm@10.0.0",
   "devDependencies": {
-    "@eslint/js": "^9.0.0",
-    "eslint": "^9.0.0",
-    "globals": "^17.3.0",
-    "prettier": "^3.0.0",
-    "typescript": "^5.0.0",
-    "typescript-eslint": "^8.54.0",
-    "vitest": "^4.0.18"
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.1",
+    "prettier": "3.8.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
     ],
     "overrides": {
+      "esbuild": "^0.28.1",
       "minimatch": ">=9.0.6",
       "rollup": ">=4.59.0"
     }
