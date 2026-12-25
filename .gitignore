@@ -37,7 +37,6 @@ dist/
 coverage/
 .eslintcache
 .prettier-cache
-.qodana/
 
 # Env / secrets
 .env

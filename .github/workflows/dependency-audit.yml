@@ -17,10 +17,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.5'
           tools: composer:v2
@@ -33,23 +35,25 @@ jobs:
 
       - name: Check for critical/high vulnerabilities
         run: |
-          if php -r '
-            $json = file_get_contents("audit-results.json");
-            $data = json_decode($json, true);
-            if (!is_array($data)) { exit(0); }
-            $advisories = $data["advisories"] ?? [];
-            $critical = 0;
-            foreach ($advisories as $package => $issues) {
-              foreach ($issues as $issue) {
-                $severity = strtolower($issue["severity"] ?? "unknown");
-                if (in_array($severity, ["critical", "high"], true)) {
-                  echo "CRITICAL/HIGH: {$package} — {$issue["title"]}\n";
-                  $critical++;
-                }
+          if php <<'PHP'
+          <?php
+          $json = file_get_contents("audit-results.json");
+          $data = json_decode($json, true);
+          if (!is_array($data)) { exit(0); }
+          $advisories = $data["advisories"] ?? [];
+          $critical = 0;
+          foreach ($advisories as $package => $issues) {
+            foreach ($issues as $issue) {
+              $severity = strtolower($issue["severity"] ?? "unknown");
+              if (in_array($severity, ["critical", "high"], true)) {
+                echo "CRITICAL/HIGH: {$package} — {$issue["title"]}\n";
+                $critical++;
               }
             }
-            exit($critical > 0 ? 1 : 0);
-          '; then
+          }
+          exit($critical > 0 ? 1 : 0);
+          PHP
+          then
             echo "No critical or high severity vulnerabilities found."
           else
             echo "::error::Critical or high severity vulnerabilities detected. See audit output above."
@@ -58,7 +62,7 @@ jobs:
 
       - name: Upload audit results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dependency-audit-results
           path: audit-results.json
@@ -69,15 +73,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

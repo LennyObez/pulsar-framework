@@ -117,7 +117,6 @@
 ├─ .editorconfig
 ├─ .gitignore
 ├─ composer.json
-├─ qodana.yaml
 └─ README.md
 ```
 
