@@ -17,7 +17,7 @@ const CONFIG_RELATIVE = 'infection.json5';
 const RECORDS = ['CHANGELOG.md', 'ROADMAP.md'];
 
 /**
- * @param array<string, list<string>|string|false> $options
+ * @param array<string, list<mixed>|string|false> $options What getopt() returns.
  */
 function mutation_gate_option(array $options, string $name, string $default): string
 {

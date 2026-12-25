@@ -16,7 +16,7 @@ use Pulsar\Benchmark\Comparative\ComparativeSuite;
  * getopt() returns `false` for a flag given without a value and a `list` when
  * the same option is passed more than once, so the raw value is not a string.
  *
- * @param array<string, list<string>|string|false> $options
+ * @param array<string, list<mixed>|string|false> $options
  */
 function comparative_option(array $options, string $name, string $default): string
 {
