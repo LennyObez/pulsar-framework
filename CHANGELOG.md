@@ -7,6 +7,10 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- CMS content, comments and forum posts are cleaned alike on every libxml release. From libxml 2.14 on, the text came out inside a `<div>` with a comment before it, and the text of an `<iframe>` was lost.
+
 ## [1.0.0-rc.11] - 2026-02-12
 
 ### Added

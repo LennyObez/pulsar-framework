@@ -27,6 +27,13 @@ final class ForumBodyPolicyTest extends TestCase
     }
 
     #[Test]
+    public function sanitizeAddsNothingToTheText(): void
+    {
+        self::assertSame('<p>Before</p><p>After</p>', $this->policy->sanitize('<p>Before</p><!-- comment --><p>After</p>'));
+        self::assertSame('Content', $this->policy->sanitize('<iframe>Content</iframe>'));
+    }
+
+    #[Test]
     public function sanitizePreservesAllowedElements(): void
     {
         $html = '<p>Hello <strong>world</strong> <em>test</em></p>';
