@@ -370,15 +370,16 @@ final readonly class ForumBodyPolicy
         $wrapper = $dom->documentElement;
         $html = '';
 
-        foreach ([...($wrapper->childNodes ?? []), ...$dom->childNodes] as $node) {
-            // What stands behind the wrapper that parseDom() added was closed out of it by the text itself.
-            $fragment = $node === $wrapper ? '' : $dom->saveHTML($node);
+        foreach ([$wrapper, $dom] as $parent) {
+            for ($node = $parent?->firstChild; $node !== null; $node = $node->nextSibling) {
+                $fragment = $node === $wrapper ? '' : $dom->saveHTML($node);
 
-            if ($fragment === false) {
-                return $this->escapeToPlaintext($originalHtml);
+                if ($fragment === false) {
+                    return $this->escapeToPlaintext($originalHtml);
+                }
+
+                $html .= $fragment;
             }
-
-            $html .= $fragment;
         }
 
         // Remove CDATA and PIs from output

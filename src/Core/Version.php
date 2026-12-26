@@ -43,9 +43,10 @@ final class Version
     public static function full(): string
     {
         foreach (class_exists(InstalledVersions::class, false) ? InstalledVersions::getAllRawData() : [] as $installed) {
-            $pretty = self::versionOfThisCopy($installed['versions'][self::PACKAGE_NAME] ?? []);
+            $framework = $installed['versions'][self::PACKAGE_NAME] ?? [];
+            $pretty = $framework['pretty_version'] ?? '';
 
-            if ($pretty === null) {
+            if ($pretty === '' || !self::isThisCopy($framework['install_path'] ?? '')) {
                 continue;
             }
 
@@ -69,21 +70,11 @@ final class Version
     }
 
     /**
-     * What a vendor tree's dataset says of the framework, or null unless it installed THIS copy:
-     * another tree registered in the process may list another copy, or none.
-     *
-     * @param array{pretty_version?: string|null, install_path?: string|null, ...} $framework
+     * Whether a vendor tree's dataset speaks of THIS copy: another tree registered in the process may list
+     * another one, or none.
      */
-    private static function versionOfThisCopy(array $framework): ?string
+    private static function isThisCopy(string $installPath): bool
     {
-        $installPath = $framework['install_path'] ?? null;
-
-        if ($installPath === null || realpath($installPath) !== realpath(dirname(__DIR__, 2))) {
-            return null;
-        }
-
-        $pretty = $framework['pretty_version'] ?? null;
-
-        return $pretty === '' ? null : $pretty;
+        return $installPath !== '' && realpath($installPath) === realpath(dirname(__DIR__, 2));
     }
 }
