@@ -364,6 +364,43 @@ final class RouteTest extends TestCase
         self::assertSame(0, preg_match($route->compiledPattern, '/posts/123'));
     }
 
+    /**
+     * @return iterable<string, array{string, array<string, string>, string, list<string>}>
+     */
+    public static function literalPrefixes(): iterable
+    {
+        yield 'no parameter' => ['/about/us/', [], '/about/us', ['/about/us', 'about/us/']];
+        yield 'the root' => ['/', [], '/', ['/', '']];
+        yield 'a parameter behind a text' => ['/users/{id}', [], '/users', ['/users/42', '/users/42/']];
+        yield 'an optional parameter' => ['/blog/{page?}', [], '/blog', ['/blog', '/blog/', '/blog/2']];
+        yield 'an optional parameter alone' => ['/{page?}', [], '', ['/2']];
+        yield 'a parameter first' => ['/{lang}/about', [], '', ['/fr/about']];
+        yield 'a part of a segment' => ['/u{user}/posts', [], '/u', ['/u42/posts', '/ubuntu/posts']];
+        yield 'a parameter bound to a column' => ['/posts/{post:slug}/edit', [], '/posts', ['/posts/a-title/edit']];
+        yield 'a parameter that takes slashes' => ['/files/{path}', ['path' => '.+'], '/files', ['/files/a/b/c']];
+        yield 'signs that mean something in a pattern' => ['/a.b+(c)/{id}', [], '/a.b+(c)', ['/a.b+(c)/1']];
+    }
+
+    /**
+     * Whatever the route accepts starts with its prefix, so a router may skip the pattern of every other route.
+     *
+     * @param array<string, string> $constraints
+     * @param list<string> $paths
+     */
+    #[Test]
+    #[DataProvider('literalPrefixes')]
+    public function whatARouteAcceptsStartsWithItsLiteralPrefix(string $path, array $constraints, string $prefix, array $paths): void
+    {
+        $route = new Route([Method::GET], $path, 'Controller::show', constraints: $constraints);
+
+        self::assertSame($prefix, $route->literalPrefix);
+
+        foreach ($paths as $accepted) {
+            self::assertNotNull($route->matchesPath($accepted), $accepted);
+            self::assertTrue(str_starts_with('/' . trim($accepted, '/'), $prefix), $accepted);
+        }
+    }
+
     #[Test]
     public function compiledPatternRespectsConstraints(): void
     {

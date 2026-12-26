@@ -11,7 +11,10 @@ use Pulsar\Http\Method;
 use function array_filter;
 use function in_array;
 use function is_string;
+use function rtrim;
 use function str_contains;
+use function strpos;
+use function substr;
 use function trim;
 
 use const ARRAY_FILTER_USE_KEY;
@@ -30,6 +33,12 @@ final readonly class Route
      * the constructor so that `matchesPath()` never recomputes it.
      */
     public ?string $compiledPattern;
+
+    /**
+     * What every path of this route starts with: the text before its first parameter, without the slash that an
+     * optional one takes with it. Comparing it spares most routes of a table their pattern.
+     */
+    public string $literalPrefix;
 
     /**
      * Pre-compiled regex pattern for parameterised hosts, the host-side
@@ -81,9 +90,9 @@ final readonly class Route
         $this->methods = $methods;
 
         $normalizedPath = '/' . trim($this->path, '/');
-        $this->compiledPattern = str_contains($normalizedPath, '{')
-            ? $this->pathToPattern($normalizedPath)
-            : null;
+        $firstParameter = strpos($normalizedPath, '{');
+        $this->compiledPattern = $firstParameter === false ? null : $this->pathToPattern($normalizedPath);
+        $this->literalPrefix = $firstParameter === false ? $normalizedPath : rtrim(substr($normalizedPath, 0, $firstParameter), '/');
 
         $this->compiledHostPattern = $this->host !== null && str_contains($this->host, '{')
             ? $this->hostToPattern($this->host)

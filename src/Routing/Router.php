@@ -16,6 +16,7 @@ use function count;
 use function ksort;
 use function sprintf;
 use function str_contains;
+use function str_starts_with;
 use function strstr;
 use function trim;
 
@@ -496,6 +497,10 @@ final class Router implements RouterInterface
         }
 
         foreach ($candidates as $route) {
+            if (!str_starts_with($normalizedPath, $route->literalPrefix)) {
+                continue;
+            }
+
             $matchResult = $this->matchRouteAgainstHostAndPath($route, $path, $host);
             if ($matchResult !== null) {
                 return new MatchedRoute($route, $matchResult);
@@ -506,6 +511,10 @@ final class Router implements RouterInterface
         $pathMatches = [];
 
         foreach ($this->routes as $route) {
+            if (!str_starts_with($normalizedPath, $route->literalPrefix)) {
+                continue;
+            }
+
             $matchResult = $this->matchRouteAgainstHostAndPath($route, $path, $host);
             if ($matchResult !== null) {
                 $pathMatches[] = $route;
