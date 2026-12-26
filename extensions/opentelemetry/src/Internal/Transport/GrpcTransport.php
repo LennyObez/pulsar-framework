@@ -63,11 +63,14 @@ final class GrpcTransport implements OtlpTransportInterface
 
     private bool $tlsWarningLogged = false;
 
+    /** @var non-empty-string */
+    private readonly string $endpoint;
+
     /**
      * @param array<string, string> $headers Additional headers (metadata) for every request
      */
     public function __construct(
-        private readonly string $endpoint,
+        string $endpoint,
         private readonly int $timeoutMs = 5000,
         array $headers = [],
         private readonly LoggerInterface $logger = new NullLogger(),
@@ -75,7 +78,7 @@ final class GrpcTransport implements OtlpTransportInterface
         $scheme = parse_url($endpoint, PHP_URL_SCHEME);
         $host = parse_url($endpoint, PHP_URL_HOST);
 
-        if ($scheme !== 'http' && $scheme !== 'https') {
+        if ($endpoint === '' || ($scheme !== 'http' && $scheme !== 'https')) {
             throw new InvalidArgumentException(
                 sprintf('Invalid OTLP endpoint URL: scheme must be http or https, got "%s"', $endpoint),
             );
@@ -87,6 +90,7 @@ final class GrpcTransport implements OtlpTransportInterface
             );
         }
 
+        $this->endpoint = $endpoint;
         $this->headers = $headers;
         $this->isInsecure = $scheme === 'http';
     }

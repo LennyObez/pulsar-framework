@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Extension\OpenTelemetry\Tests\Unit\Internal\Transport;
 
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -18,6 +19,15 @@ use function unpack;
 #[CoversClass(GrpcTransport::class)]
 final class GrpcTransportTest extends TestCase
 {
+    #[Test]
+    public function constructorRejectsAnEmptyEndpoint(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('scheme must be http or https');
+
+        new GrpcTransport('');
+    }
+
     #[Test]
     public function buildGrpcFrameHasCorrectPrefix(): void
     {

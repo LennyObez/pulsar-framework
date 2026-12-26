@@ -4,24 +4,29 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Benchmark\Support;
 
+use Pulsar\Tests\Support\Program;
 use RuntimeException;
 
-use function fclose;
-use function is_resource;
-use function proc_close;
-use function proc_open;
+use function file_exists;
+use function file_get_contents;
+use function is_array;
+use function is_string;
+use function json_decode;
+use function preg_match;
 use function sprintf;
-use function stream_get_contents;
 use function trim;
 
+use const JSON_THROW_ON_ERROR;
+use const PHP_BINARY;
+
 /**
- * Runs memory benchmarks in fresh PHP processes for accurate peak measurement.
- *
- * Each scenario runs in an isolated process to ensure memory_get_peak_usage(true)
- * reflects only that scenario's peak, not contamination from prior benchmarks.
+ * Runs each memory scenario in a fresh PHP process, under the interpreter settings phpbench pins for
+ * its own children (`runner.php_config`), so a budget means the same thing on every machine.
  */
 final class MemoryProfileRunner
 {
+    private const string PHPBENCH_CONFIG = __DIR__ . '/../../../tools/php/phpbench.json';
+
     private readonly string $phpBinary;
     private readonly string $scenarioDir;
 
@@ -31,6 +36,34 @@ final class MemoryProfileRunner
     ) {
         $this->phpBinary = $phpBinary ?? PHP_BINARY;
         $this->scenarioDir = $scenarioDir ?? __DIR__ . '/../Scenarios';
+    }
+
+    /**
+     * The ini settings every scenario process runs under.
+     *
+     * @return array<string, string>
+     */
+    public static function pinnedIni(): array
+    {
+        $json = file_get_contents(self::PHPBENCH_CONFIG);
+        $config = json_decode($json === false ? '' : $json, true, 8, JSON_THROW_ON_ERROR);
+        $ini = is_array($config) ? $config['runner.php_config'] ?? null : null;
+
+        if (!is_array($ini) || $ini === []) {
+            throw new RuntimeException('tools/php/phpbench.json declares no runner.php_config to pin scenarios to.');
+        }
+
+        $pinned = [];
+
+        foreach ($ini as $key => $value) {
+            if (!is_string($key) || !is_string($value)) {
+                throw new RuntimeException('runner.php_config must map ini names to string values.');
+            }
+
+            $pinned[$key] = $value;
+        }
+
+        return $pinned;
     }
 
     /**
@@ -49,34 +82,7 @@ final class MemoryProfileRunner
             ));
         }
 
-        $descriptors = [
-            0 => ['pipe', 'r'],
-            1 => ['pipe', 'w'],
-            2 => ['pipe', 'w'],
-        ];
-
-        $process = proc_open(
-            [$this->phpBinary, $scriptPath],
-            $descriptors,
-            $pipes,
-        );
-
-        if (!is_resource($process)) {
-            throw new RuntimeException(sprintf(
-                'Failed to spawn memory profiling process for scenario: %s',
-                $scenarioName,
-            ));
-        }
-
-        fclose($pipes[0]);
-
-        $stdout = stream_get_contents($pipes[1]);
-        $stderr = stream_get_contents($pipes[2]);
-
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-
-        $exitCode = proc_close($process);
+        [$exitCode, $stdout, $stderr] = Program::run($this->command($scriptPath));
 
         if ($exitCode !== 0) {
             throw new RuntimeException(sprintf(
@@ -87,12 +93,42 @@ final class MemoryProfileRunner
             ));
         }
 
-        $peakBytes = (int) trim($stdout ?: '0');
+        $reported = trim($stdout);
+
+        // A cast reads any non-number as 0 bytes, under every budget: a missing
+        // measurement must fail, never pass.
+        if (preg_match('/^\d+$/', $reported) !== 1) {
+            throw new RuntimeException(sprintf(
+                "Memory scenario '%s' reported no peak measurement; it printed %s. A budget cannot "
+                . 'be enforced against that, and reading it as zero bytes would pass every budget.',
+                $scenarioName,
+                $reported === '' ? '(nothing)' : '"' . $reported . '"',
+            ));
+        }
+
+        $peakBytes = (int) $reported;
 
         return [
             'peak_bytes' => $peakBytes,
-            'stdout' => $stdout ?: '',
+            'stdout' => $stdout,
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function command(string $scriptPath): array
+    {
+        $command = [$this->phpBinary];
+
+        foreach (self::pinnedIni() as $key => $value) {
+            $command[] = '-d';
+            $command[] = $key . '=' . $value;
+        }
+
+        $command[] = $scriptPath;
+
+        return $command;
     }
 
     /**

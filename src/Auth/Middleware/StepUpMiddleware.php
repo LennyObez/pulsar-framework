@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsar\Auth\Middleware;
 
+use InvalidArgumentException;
 use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -14,6 +15,7 @@ use Pulsar\Http\Middleware\MiddlewareInterface;
 use Pulsar\Http\ResponseStatus;
 use Pulsar\Security\Session\SessionInterface;
 
+use function sprintf;
 use function str_contains;
 
 /**
@@ -26,10 +28,27 @@ final readonly class StepUpMiddleware implements MiddlewareInterface
 {
     private const string SESSION_KEY_PREFIX = '_pulsar_step_up';
 
+    /** A step-up lasts at least a minute and at most an hour; the same bounds as TwoFactorConfig. */
+    public const int MIN_TIMEOUT_MINUTES = 1;
+
+    public const int MAX_TIMEOUT_MINUTES = 60;
+
+    /**
+     * @throws InvalidArgumentException When the timeout is outside MIN_TIMEOUT_MINUTES..MAX_TIMEOUT_MINUTES
+     */
     public function __construct(
         private SessionInterface $session,
         private int $timeoutMinutes = 15,
-    ) {}
+    ) {
+        if ($timeoutMinutes < self::MIN_TIMEOUT_MINUTES || $timeoutMinutes > self::MAX_TIMEOUT_MINUTES) {
+            throw new InvalidArgumentException(sprintf(
+                'A step-up lasts %d to %d minutes; %d was given.',
+                self::MIN_TIMEOUT_MINUTES,
+                self::MAX_TIMEOUT_MINUTES,
+                $timeoutMinutes,
+            ));
+        }
+    }
 
     #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -73,6 +92,31 @@ final readonly class StepUpMiddleware implements MiddlewareInterface
     {
         $sessionKey = self::SESSION_KEY_PREFIX . '[' . $identityId . ']';
         $session->set($sessionKey, time());
+    }
+
+    /**
+     * When this identity last completed a step-up challenge, or null.
+     *
+     * A step-up challenge is a re-authentication, so `SensitiveOperationMiddleware`
+     * accepts it in place of a fresh login when deciding whether a sensitive
+     * operation may proceed. Without this reader the two controls would each
+     * demand their own credential prompt for the same request.
+     */
+    public static function stepUpAuthenticatedAt(SessionInterface $session, string $identityId): ?int
+    {
+        if (!$session->isStarted()) {
+            return null;
+        }
+
+        $sessionKey = self::SESSION_KEY_PREFIX . '[' . $identityId . ']';
+
+        if (!$session->has($sessionKey)) {
+            return null;
+        }
+
+        $stamp = $session->getInt($sessionKey, 0);
+
+        return $stamp > 0 ? $stamp : null;
     }
 
     private function forbiddenResponse(ServerRequestInterface $request): ResponseInterface

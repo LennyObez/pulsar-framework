@@ -40,6 +40,11 @@ final class MigrateRunCommand extends Command
             $applied = $this->runner->runPending();
         } catch (Throwable $e) {
             $output->errorln(sprintf('Migration failed: %s', $e->getMessage()));
+            $cause = $e->getPrevious();
+
+            if ($cause !== null) {
+                $output->errorln(sprintf('Caused by: %s', $cause->getMessage()));
+            }
             return ExitCode::Error->value;
         }
 

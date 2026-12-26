@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       rc_version:
-        description: 'RC version being validated (e.g. 1.0.0-rc.11)'
+        description: 'RC version being validated (e.g. 1.0.0-rc.12)'
         required: true
         type: string
 
@@ -43,7 +43,6 @@ jobs:
       DB_USERNAME: postgres
       DB_PASSWORD: password
       DB_DATABASE: pulsar_bench
-      PULSAR_MASTER_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,28 +51,35 @@ jobs:
 
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
-          php-version: '8.5'
+          php-version-file: .php-version
           extensions: sodium, redis, pdo_pgsql, pdo_sqlite
           coverage: none
 
       - name: Cache Composer dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: vendor
-          key: composer-${{ hashFiles('composer.lock') }}
+          # The isolated analyser tree (vendor-bin/, bamarni/composer-bin-plugin) is
+          # cached alongside the root one, and its lock is part of the key: without
+          # it a Psalm version change would silently reuse the old cache entry.
+          path: |
+            vendor
+            vendor-bin/*/vendor
+          key: composer-${{ hashFiles('composer.lock', 'vendor-bin/*/composer.lock') }}
           restore-keys: composer-
 
       - run: composer install --no-interaction --no-progress
 
+      # Generate a per-run master key instead of baking a
+      # public hex value into the workflow file. Otherwise any
+      # cache / preload / migration artefact encrypted under the
+      # baked key is decryptable by anyone reading the repo, and
+      # the key value itself drifts into staging deployments via
+      # copy-paste.
+      - name: Generate ephemeral master key
+        run: echo "PULSAR_MASTER_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
       - name: 'Tier C: Run all benchmarks including KDF'
         run: composer bench:ci 2>&1 | tee benchmark-tier-c.txt
-
-      - name: 'Tier C: Run memory peak benchmarks'
-        run: |
-          echo "Running memory peak benchmarks..."
-          php tests/Benchmark/Scenarios/memory_anonymous.php
-          php tests/Benchmark/Scenarios/memory_authenticated.php
-          php tests/Benchmark/Scenarios/memory_compliance.php
 
       - name: Upload Tier C results
         if: always()
