@@ -342,79 +342,13 @@ const REVIEWED = [
     ],
 
     // --- Tests that drive a real process or a real compiler ---
-    'tests/Integration/Cli/ComposerRequireInstallBootsTest.php' => [
+    'tests/Support/Program.php' => [
         'process-spawn' => [
             'count' => 1,
-            'reason' => 'Runs `bin/pulsar` through a hand-written Composer bin proxy in a '
-                . 'throwaway workspace, which is the only way to assert that an installed package '
-                . 'boots the CLI the way Composer wires it. Array form, and built by appending '
-                . 'rather than spreading — a variadic can carry string keys and proc_open takes a '
-                . 'list — so no element reaches a shell. Every element is PHP_BINARY, the proxy '
-                . 'path this test just wrote under its own temp workspace, or a literal argument '
-                . 'written beside the assertion; stdin is not piped and no environment is '
-                . 'constructed for the child.',
-        ],
-    ],
-    'tests/Benchmark/Support/MemoryProfileRunner.php' => [
-        'process-spawn' => [
-            'count' => 1,
-            'reason' => 'Runs a memory scenario in a clean process so the peak is the '
-                . 'scenario\'s. Array form, [$phpBinary, $scriptPath].',
-        ],
-    ],
-    'tests/Unit/Tooling/Support/InvokesCiScript.php' => [
-        'process-spawn' => [
-            'count' => 1,
-            'reason' => 'The one place the tooling tests start a CI script, shared by the gate '
-                . 'tests that assert exit codes — a gate\'s exit code can only be tested by '
-                . 'running it. Array form, [PHP_BINARY, $script, ...$arguments], so no element '
-                . 'reaches a shell, and the arguments are literals written in the test beside '
-                . 'the assertion.',
-        ],
-    ],
-    'tests/Unit/Tooling/Support/InvokesShellGate.php' => [
-        'process-spawn' => [
-            'count' => 1,
-            'reason' => 'Three merge gates are bash scripts (check-adr.sh, check-pr-size.sh, '
-                . 'check-pr-title-scope.sh), and the only thing CI branches on is their exit code, '
-                . 'so the negative tests run them. Array form, [$bash, $script]: the interpreter is '
-                . 'resolved from a fixed candidate list or PULSAR_BASH, the script path is a '
-                . 'constant in the test, and neither reaches a shell for parsing. The environment '
-                . 'is the parent\'s plus literal overrides written beside the assertion.',
-        ],
-    ],
-    'tests/Unit/Tooling/Support/PlantedGitRepository.php' => [
-        'process-spawn' => [
-            'count' => 1,
-            'reason' => 'Builds a throwaway repository with a planted diff for the PR gates to '
-                . 'judge — those gates decide by asking git, so a stub would test the stub. Array '
-                . 'form; every element is a literal or the temporary path this class created, and '
-                . 'identity and signing are pinned with -c so the result does not depend on the '
-                . 'developer\'s git configuration.',
-        ],
-    ],
-    'tests/Unit/Core/VersionTest.php' => [
-        'process-spawn' => [
-            'count' => 1,
-            'reason' => 'Runs Version::full() in a child PHP that loads InstalledVersions over planted '
-                . 'installed.php fixtures, which the parent cannot do while Composer\'s ClassLoader is '
-                . 'loaded. Array form, [PHP_BINARY, -r, <script written by the test>].',
-        ],
-    ],
-    'tests/Unit/Tooling/MemoryBudgetGateTest.php' => [
-        'process-spawn' => [
-            'count' => 1,
-            'reason' => 'Reads ini values back from a child PHP started with the pinned -d flags, to '
-                . 'prove the pins reach the scenario process. Array form, [PHP_BINARY, <flags>, -r, <code>].',
-        ],
-    ],
-    'tests/Unit/Tooling/KernelBootSmokeGateTest.php' => [
-        'process-spawn' => [
-            'count' => 1,
-            'reason' => 'Runs `bin/pulsar list` twice — once in a planted project whose config '
-                . 'throws, once in the repository — to assert a kernel that cannot boot makes the '
-                . 'CLI exit non-zero, which is the whole content of the boot smoke step in two CI '
-                . 'jobs. Array form, [PHP_BINARY, <repo>/bin/pulsar, list].',
+            'reason' => 'The one place where the tests start a program: git, a PHP script, a merge '
+                . 'gate. Array form, so no element reaches a shell, and every element is a literal '
+                . 'written beside an assertion, PHP_BINARY, or a path that the test has just made. '
+                . 'Its input is a file of its own and its outputs go to files.',
         ],
     ],
     'scripts/check_compliance_claims.php' => [
@@ -434,13 +368,6 @@ const REVIEWED = [
                 . 'baseline records which version produced it. Array form; the binary comes from '
                 . '--semgrep, SEMGREP_BIN or the PATH lookup, and every other element is a '
                 . 'literal or a scan target from the gate\'s own list.',
-        ],
-    ],
-    'tests/Unit/Integrity/MaliciousCodeGateTest.php' => [
-        'process-spawn' => [
-            'count' => 1,
-            'reason' => 'Invokes this gate against a fixture tree to assert it exits non-zero on '
-                . 'a planted webshell. Array form.',
         ],
     ],
     'tests/Integration/Boundary/DeptracConfigTest.php' => [
@@ -499,14 +426,6 @@ const REVIEWED = [
                 . 'back through unserialize(). The payload is never external; the refusal is the assertion.',
         ],
     ],
-    'tests/Unit/Compliance/Verification/EvidenceChainResumptionTest.php' => [
-        'process-spawn' => [
-            'count' => 1,
-            'reason' => 'Runs a child PHP process to prove the evidence chain resumes across a real '
-                . 'process boundary, which is the only way to simulate a crash. proc_open is given an '
-                . 'ARRAY, so no shell is involved.',
-        ],
-    ],
     'tests/Unit/Integrity/Support/DriverDispatchScanner.php' => [
         'shell-command' => [
             'count' => 1,
@@ -537,38 +456,6 @@ const REVIEWED = [
             'reason' => 'Asks `git ls-files` what is committed at the repository root. Root is '
                 . 'escapeshellarg()-quoted. Extracted here from RootCleanlinessTest, which no longer '
                 . 'shells out itself.',
-        ],
-    ],
-    'tests/Unit/Integrity/DocumentedInstallCommandsTest.php' => [
-        'process-spawn' => [
-            'count' => 1,
-            'reason' => 'Asks `git ls-files` which Markdown the tree carries, so a doc written but '
-                . 'not yet committed is still judged. proc_open is given an ARRAY whose only '
-                . 'non-literal element is the root, so no shell parses any of it.',
-        ],
-    ],
-    'tests/Unit/Documentation/Support/TrackedFiles.php' => [
-        'process-spawn' => [
-            'count' => 1,
-            'reason' => 'Asks `git ls-files` and `git check-ignore` which documentation the tree ships, '
-                . 'so a gitignored local page is judged the way a clean clone sees it. proc_open is '
-                . 'given an ARRAY starting with the literal git, so no shell parses any of it.',
-        ],
-    ],
-    'tests/Integration/Cli/ScaffoldedProjectBootsTest.php' => [
-        'process-spawn' => [
-            'count' => 1,
-            'reason' => 'Runs `bin/pulsar init` as a real child process, which is the only way to '
-                . 'observe that the scaffolder boots from an empty directory rather than aborting. '
-                . 'proc_open is given an ARRAY of literals and PHP_BINARY, so no shell is involved.',
-        ],
-    ],
-    'tests/Unit/Tooling/Support/PlantsDefectsForGates.php' => [
-        'process-spawn' => [
-            'count' => 1,
-            'reason' => 'Runs a quality gate as a subprocess against a planted defect, which is the only '
-                . 'way to observe a gate FAILING rather than assume it can. proc_open is given an '
-                . 'ARRAY, so no shell is involved.',
         ],
     ],
 ];
