@@ -20,10 +20,17 @@ jobs:
   workflow-lint:
     name: Workflow Lint (actionlint, zizmor)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The report of zizmor on `main`: GitHub takes it from a pull request without this permission, not from a push.
+      security-events: write
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The report is attached to the commit that is checked out. GitHub makes the trial merge of a pull request
+          # again and again, and the rule of `main` would wait for a report on each new one.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           # Otherwise the job token stays in .git/config. Nothing here pushes.
           persist-credentials: false
 

@@ -81,6 +81,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **CMS content, comments and forum posts are cleaned alike on every libxml release**, with nothing added around the text and nothing lost from an `<iframe>`.
 - **Bundled extension manifests declare the framework version they ship with**, as their `version`, their `pulsar.min_version` and every floor on a bundled sibling.
 - **The MCP server reports the framework version in `serverInfo`** instead of a constant of its own.
 

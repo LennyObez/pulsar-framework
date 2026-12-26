@@ -493,9 +493,7 @@ final class SafeHtmlPolicyTest extends TestCase
     #[Test]
     public function sanitizeHtmlCommentsRemoved(): void
     {
-        $result = $this->policy->sanitize('<p>Before<!-- comment -->After</p>');
-        self::assertStringNotContainsString('<!--', $result);
-        self::assertStringNotContainsString('comment', $result);
+        self::assertSame('<p>BeforeAfter</p>', $this->policy->sanitize('<p>Before<!-- comment -->After</p>'));
     }
 
     // ── Processing instruction removal ───────────────────────────────

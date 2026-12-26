@@ -11,6 +11,7 @@ use DOMDocument;
 use DOMElement;
 use DOMNode;
 use DOMProcessingInstruction;
+use DOMText;
 use Pulsar\Api\Api;
 
 use function array_reverse;
@@ -135,9 +136,10 @@ final readonly class ForumBodyPolicy
             return null;
         }
 
+        // The encoding declaration added above: libxml reads it as an instruction, and from 2.14 on as a comment.
         /** @var mixed $child */
         foreach (iterator_to_array($dom->childNodes) as $child) {
-            if ($child instanceof DOMProcessingInstruction) {
+            if ($child instanceof DOMProcessingInstruction || $child instanceof DOMComment) {
                 $dom->removeChild($child);
             }
         }
@@ -201,8 +203,11 @@ final readonly class ForumBodyPolicy
             return;
         }
 
-        while ($element->firstChild !== null) {
-            $parent->insertBefore($element->firstChild, $element);
+        /** @var DOMNode $child */
+        foreach (iterator_to_array($element->childNodes) as $child) {
+            // From libxml 2.14 on, what an iframe and its kind hold is a CDATA section, like the code of a script.
+            $isText = $child instanceof DOMCdataSection && !in_array($element->nodeName, ['script', 'style'], true);
+            $parent->insertBefore($isText ? new DOMText($child->data) : $child, $element);
         }
 
         $parent->removeChild($element);
@@ -357,35 +362,23 @@ final readonly class ForumBodyPolicy
     /**
      * Serialize and validate with defense-in-depth.
      *
-     * Uses DOM-aware extraction via saveHTML($node) on the body element
-     * to avoid greedy regex stripping of wrapper tags.
+     * Writes each node of the text rather than the document: no pattern has to
+     * take the wrapper away.
      */
     private function serializeAndValidate(DOMDocument $dom, string $originalHtml): string
     {
-        // Extract content from <body> using DOM instead of regex stripping
-        $body = $dom->getElementsByTagName('body')->item(0);
+        $wrapper = $dom->documentElement;
+        $html = '';
 
-        if ($body !== null) {
-            $html = '';
+        foreach ([...($wrapper->childNodes ?? []), ...$dom->childNodes] as $node) {
+            // What stands behind the wrapper that parseDom() added was closed out of it by the text itself.
+            $fragment = $node === $wrapper ? '' : $dom->saveHTML($node);
 
-            /** @var mixed $child */
-            foreach ($body->childNodes as $child) {
-                if (!$child instanceof DOMNode) {
-                    continue;
-                }
-
-                $fragment = $dom->saveHTML($child);
-
-                if ($fragment !== false) {
-                    $html .= $fragment;
-                }
-            }
-        } else {
-            $html = $dom->saveHTML();
-
-            if ($html === false) {
+            if ($fragment === false) {
                 return $this->escapeToPlaintext($originalHtml);
             }
+
+            $html .= $fragment;
         }
 
         // Remove CDATA and PIs from output
