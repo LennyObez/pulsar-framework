@@ -11,6 +11,7 @@ use DOMDocument;
 use DOMElement;
 use DOMNode;
 use DOMProcessingInstruction;
+use DOMText;
 use Pulsar\Api\Api;
 
 use function array_reverse;
@@ -135,8 +136,9 @@ final readonly class ForumBodyPolicy
             return null;
         }
 
+        // Remove the encoding declaration added above: libxml reads it as an instruction, and from 2.14 on as a comment
         foreach (iterator_to_array($dom->childNodes) as $child) {
-            if ($child instanceof DOMProcessingInstruction) {
+            if ($child instanceof DOMProcessingInstruction || $child instanceof DOMComment) {
                 $dom->removeChild($child);
             }
         }
@@ -200,8 +202,10 @@ final readonly class ForumBodyPolicy
             return;
         }
 
-        while ($element->firstChild !== null) {
-            $parent->insertBefore($element->firstChild, $element);
+        foreach (iterator_to_array($element->childNodes) as $child) {
+            // From libxml 2.14 on, what an iframe and its kind hold is a CDATA section, like the code of a script
+            $isText = $child instanceof DOMCdataSection && !in_array($element->nodeName, ['script', 'style'], true);
+            $parent->insertBefore($isText ? new DOMText($child->data) : $child, $element);
         }
 
         $parent->removeChild($element);

@@ -112,7 +112,6 @@ Before opening a PR, the full gate must pass:
 - PHP static analysis:
 - PHPStan
 - Psalm
-- Qodana inspections
 - PHP formatting:
 - PHP-CS-Fixer
 - JS/TS:
@@ -123,7 +122,7 @@ Before opening a PR, the full gate must pass:
 - dependency advisories
 - secret scanning (never commit secrets)
 
-If a tool requires baseline files (e.g., Qodana), keep baselines small and documented.
+If a tool requires baseline files (e.g., PHPStan), keep baselines small and documented.
 
 ## Performance & regression prevention
 

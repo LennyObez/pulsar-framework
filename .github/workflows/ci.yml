@@ -9,24 +9,28 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   php-quality:
     name: PHP Quality (CS, PHPStan, Psalm, Boundaries)
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.5'
           extensions: pdo_mysql, pdo_pgsql, pdo_sqlite
           coverage: none
 
       - name: Cache Composer dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: vendor
           key: composer-${{ hashFiles('composer.lock') }}
@@ -42,14 +46,18 @@ jobs:
 
       - name: Fetch base ref for boundary diff
         if: github.event_name == 'pull_request'
-        run: git fetch origin ${{ github.base_ref }} --depth=1
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git fetch origin "$BASE_REF" --depth=1
 
       - name: Boundary enforcement (Deptrac)
         run: composer boundary:deptrac
 
       - name: Boundary enforcement (API targeting)
         if: github.event_name == 'pull_request'
-        run: php scripts/boundary_check.php --diff-base=origin/${{ github.base_ref }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: php scripts/boundary_check.php --diff-base="origin/$BASE_REF"
 
       - name: Boundary enforcement (API targeting, full scan)
         if: github.event_name != 'pull_request'
@@ -89,16 +97,18 @@ jobs:
       DB_DATABASE: pulsar_test
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.5'
           extensions: pdo_mysql, pdo_pgsql, pdo_sqlite
           coverage: pcov
 
       - name: Cache Composer dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: vendor
           key: composer-${{ hashFiles('composer.lock') }}
@@ -111,23 +121,24 @@ jobs:
 
       - name: Enforce coverage threshold
         run: |
-          php -r '
-            $xml = simplexml_load_file("coverage/clover.xml");
-            $metrics = $xml->project->metrics;
-            $stmts = (int) $metrics["statements"];
-            $covered = (int) $metrics["coveredstatements"];
-            $pct = $stmts > 0 ? round(($covered / $stmts) * 100, 2) : 0;
-            echo "Coverage: {$pct}% ({$covered}/{$stmts} statements)\n";
-            if ($pct < 50) {
-                echo "FAIL: Coverage {$pct}% is below the 50% threshold.\n";
-                exit(1);
-            }
-            echo "PASS: Coverage meets the 50% threshold.\n";
-          '
+          php <<'PHP'
+          <?php
+          $xml = simplexml_load_file("coverage/clover.xml");
+          $metrics = $xml->project->metrics;
+          $stmts = (int) $metrics["statements"];
+          $covered = (int) $metrics["coveredstatements"];
+          $pct = $stmts > 0 ? round(($covered / $stmts) * 100, 2) : 0;
+          echo "Coverage: {$pct}% ({$covered}/{$stmts} statements)\n";
+          if ($pct < 50) {
+              echo "FAIL: Coverage {$pct}% is below the 50% threshold.\n";
+              exit(1);
+          }
+          echo "PASS: Coverage meets the 50% threshold.\n";
+          PHP
 
       - name: Upload coverage artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-report
           path: coverage/
@@ -135,7 +146,7 @@ jobs:
 
       - name: Upload test results on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-unit
           path: .phpunit.cache/
@@ -147,16 +158,18 @@ jobs:
     needs: php-quality
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.5'
           extensions: sodium, pdo_sqlite
           coverage: none
 
       - name: Cache Composer dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: vendor
           key: composer-${{ hashFiles('composer.lock') }}
@@ -186,7 +199,7 @@ jobs:
 
       - name: Upload benchmark results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: benchmark-results-tier-a
           path: |
@@ -198,19 +211,21 @@ jobs:
       - name: Add benchmark results to job summary
         if: always()
         run: |
-          echo '## Tier A: Performance Budget Results (Hard Gate)' >> "$GITHUB_STEP_SUMMARY"
-          echo '' >> "$GITHUB_STEP_SUMMARY"
-          echo "Pipeline manifest SHA-256: \`${{ env.manifest_hash }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo '' >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          cat benchmark-tier-a.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "(no results)" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          echo '' >> "$GITHUB_STEP_SUMMARY"
-          echo '## OPcache / JIT / Preload Profile Matrix' >> "$GITHUB_STEP_SUMMARY"
-          echo '' >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          cat benchmark-profiles.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "(no results)" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo '## Tier A: Performance Budget Results (Hard Gate)'
+            echo ''
+            echo "Pipeline manifest SHA-256: \`$manifest_hash\`"
+            echo ''
+            echo '```'
+            cat benchmark-tier-a.txt 2>/dev/null || echo "(no results)"
+            echo '```'
+            echo ''
+            echo '## OPcache / JIT / Preload Profile Matrix'
+            echo ''
+            echo '```'
+            cat benchmark-profiles.txt 2>/dev/null || echo "(no results)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   cache-warmup:
     name: Cache Warmup Smoke Test
@@ -218,16 +233,18 @@ jobs:
     needs: php-quality
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.5'
           extensions: pdo_sqlite
           coverage: none
 
       - name: Cache Composer dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: vendor
           key: composer-${{ hashFiles('composer.lock') }}
@@ -239,7 +256,7 @@ jobs:
         env:
           PULSAR_MASTER_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
         run: |
-          if php bin/pulsar list 2>/dev/null | grep -q 'optimize:validate'; then
+          if grep -q 'optimize:validate' <<< "$(php bin/pulsar list 2>/dev/null)"; then
             php bin/pulsar optimize:validate --strict
           else
             php bin/pulsar optimize
@@ -252,12 +269,15 @@ jobs:
     if: github.event_name == 'pull_request'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Fetch base ref (fork-safe)
-        run: git fetch origin ${{ github.event.pull_request.base.sha }} --depth=1
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git fetch origin "$BASE_SHA" --depth=1
 
       - name: Check ADR governance
         env:
@@ -269,11 +289,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '20'
           cache: 'pnpm'
