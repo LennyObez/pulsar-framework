@@ -317,7 +317,7 @@ final readonly class ModuleBoundaryScanner
     {
         return ($source->fqcn !== null && ModuleMap::isCompositionRoot($source->fqcn))
             || $source->fqcn === 'Pulsar\Api\CompositionRoots'
-            || str_replace('\\', '/', $source->relativePath) === 'src/Compliance/Evidence/ControlEvidenceGatherer.php';
+            || $source->relativePath === 'src/Compliance/Evidence/ControlEvidenceGatherer.php';
     }
 
     /**
@@ -344,13 +344,16 @@ final readonly class ModuleBoundaryScanner
         return null;
     }
 
+    /**
+     * With `/` on every system: a baseline and a report name a file the same way wherever they were made.
+     */
     private function relative(string $path): string
     {
         $root = rtrim($this->repositoryRoot, '/\\') . DIRECTORY_SEPARATOR;
         $real = realpath($root);
         $base = $real === false ? $root : $real . DIRECTORY_SEPARATOR;
 
-        return str_starts_with($path, $base) ? substr($path, strlen($base)) : $path;
+        return str_replace(DIRECTORY_SEPARATOR, '/', str_starts_with($path, $base) ? substr($path, strlen($base)) : $path);
     }
 
     /**
