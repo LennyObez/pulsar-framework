@@ -3,11 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Cut the suite into N parts that a single coverage job runs one after another.
+ * Cut the suite into N parts, each run by a process of its own.
  *
- * These are not shards. Nothing here fans out across jobs; the parts run
- * sequentially inside one `PHP Coverage` job, and the only reason they exist is
- * memory. php-code-coverage records, for every covered line, the id of every
+ * The parts exist for memory; how many machines share them is a matter of time.
+ * php-code-coverage records, for every covered line, the id of every
  * test that touched it (ProcessedCodeCoverageData, unconditionally — there is no
  * switch). Memory therefore grows with the number of tests, without bound. The
  * measurement, from the run that died on CI:
@@ -24,9 +23,9 @@ declare(strict_types=1);
  * by its own path list would silently stop covering it — the same class of gap
  * that left eight extension suites unexecuted.
  *
- * Parts are contiguous, not round-robin. Wall-clock balance is irrelevant when
- * the parts run in sequence (the total is the sum either way), and keeping a
- * class's tests together means each part loads fewer test classes.
+ * The same list gives the same parts, so every machine cuts it for itself. Parts
+ * are contiguous, not round-robin: keeping a class's tests together means each
+ * part loads fewer test classes.
  *
  * Usage:
  *   php tools/ci/partition-tests.php <tests.xml> <parts> <output-prefix>
@@ -104,4 +103,4 @@ for ($index = 0; $index < $partCount; $index++) {
     printf("%s: %d tests\n", $target, count($part));
 }
 
-printf("Cut %d tests into %d sequential parts.\n", $total, $partCount);
+printf("Cut %d tests into %d parts.\n", $total, $partCount);

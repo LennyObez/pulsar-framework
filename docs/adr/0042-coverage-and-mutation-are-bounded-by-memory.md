@@ -45,9 +45,10 @@ The exit code is the part that misled us for several runs. Infection reports a s
 kill as `-1` and prints "Project tests must be in a passing state", which reads as a
 failing test. No test was failing. The kernel was killing the process.
 
-Time was never the constraint. At 0.036 s per test the whole suite is about 26 minutes,
-comfortably inside a job. Sharding the run sixteen ways — the previous arrangement —
-addressed a problem that did not exist while leaving the one that did.
+Memory comes first, and time second. Without coverage the whole suite takes about 26
+minutes, at 0.036 s per test; with PCOV it takes more than an hour in one process after
+another. Sharding alone — the previous arrangement, sixteen ways — addressed the second
+constraint while leaving the first.
 
 Two dead ends are worth recording so they are not re-explored:
 
@@ -61,10 +62,12 @@ Two dead ends are worth recording so they are not re-explored:
 
 ## Decision
 
-**Coverage runs in one job whose process is recycled.** `php-coverage` has no matrix and
-no fan-out. Inside it, `tools/ci/partition-tests.php` cuts PHPUnit's own test listing
-into ten contiguous parts — about 4,675 tests each at rc.12, roughly 5 GB apiece — and the
-job runs them in sequence. `tools/ci/merge-clover.php` then merges the ten Clover reports at
+**Coverage runs in parts, each a process of its own, and four machines share the parts.**
+`tools/ci/partition-tests.php` cuts PHPUnit's own test listing into 24 contiguous parts —
+about 2,000 tests each, roughly 2 GB apiece — and each machine of `php-coverage-parts` runs
+six of them, one after another. One machine cannot do it alone: the whole suite under PCOV
+takes more than an hour there. The `php-coverage` job then refuses to go on when a part is
+missing, and `tools/ci/merge-clover.php` merges the Clover reports at
 line level: a line is covered if any part covered it, and file and project metrics are
 recomputed from the merged lines rather than summed from the parts, because summing
 would count a line covered by two parts twice.
@@ -141,7 +144,6 @@ part, and `tests/Unit/Tooling/CloverMergeTest.php` asserts that a line covered b
 parts is counted once. A slip in either would move the enforced figure without moving a
 single line of covered code, so neither ships untested.
 
-If the suite keeps growing, `COVERAGE_PARTS` in `ci.yml` is the dial. At the measured
-1.1 MB per test, keep parts under about 5,000 tests. At rc.12 the whole configuration lists
-46,745 tests and the Unit suite 44,510, so ten parts sit at about 4,675 — one more part is
-due at roughly 50,000.
+If the suite keeps growing, `COVERAGE_PARTS` in `ci.yml` is the dial for memory and the
+number of machines the one for time. At the measured 1.1 MB per test, a part of 2,000 tests
+leaves most of a 16 GB machine free, so a part can double before it needs to be cut again.

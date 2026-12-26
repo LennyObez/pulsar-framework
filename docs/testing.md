@@ -73,8 +73,9 @@ php -d memory_limit=-1 -d pcov.enabled=1 -d pcov.directory=. -d pcov.exclude='~/
 > php-code-coverage appends the id of every test to every line it covers, with no way
 > to switch that off, so memory grows at roughly 1.1 MB per test across the 46,745 tests
 > the configuration lists at rc.12. On a machine that cannot hold that the process is
-> killed part-way with no error message. CI does not run it this way: the `PHP Coverage`
-> job recycles its process every ~4,675 tests and merges the reports. See
+> killed part-way with no error message. CI does not run it this way: it cuts the suite
+> into parts of ~2,000 tests, which four machines share, and the `PHP Coverage` job merges
+> their reports. See
 > [ADR-0042](adr/0042-coverage-and-mutation-are-bounded-by-memory.md).
 >
 > To reproduce CI locally:
@@ -82,7 +83,7 @@ php -d memory_limit=-1 -d pcov.enabled=1 -d pcov.directory=. -d pcov.exclude='~/
 > ```bash
 > mkdir -p build/coverage
 > vendor/bin/phpunit -c tools/php/phpunit.xml --no-coverage >     --list-tests-xml build/coverage/tests.xml
-> php tools/ci/partition-tests.php build/coverage/tests.xml 10 build/coverage/part
+> php tools/ci/partition-tests.php build/coverage/tests.xml 24 build/coverage/part
 > # then one run per part, and:
 > php tools/ci/merge-clover.php coverage/clover.xml build/coverage/clover-*.xml
 > ```
