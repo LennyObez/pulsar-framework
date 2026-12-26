@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Tooling\Support;
 
+use Pulsar\Tests\Support\Program;
+
 use function array_merge;
-use function fclose;
 use function getenv;
 use function is_file;
 use function is_string;
-use function proc_close;
-use function proc_open;
-use function stream_get_contents;
 use function strtr;
 
 use const PHP_OS_FAMILY;
@@ -75,24 +73,10 @@ trait InvokesShellGate
         // replaced: git, gh and the shell itself need PATH, HOME and (on Windows)
         // SystemRoot, and a gate handed an empty environment would fail for
         // reasons that have nothing to do with the defect under test.
-        $inherited = getenv();
-
-        $process = proc_open(
+        return Program::run(
             [$bash, strtr($script, ['\\' => '/'])],
-            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
             $workingDirectory,
-            array_merge($inherited, $environment),
+            array_merge(getenv(), $environment),
         );
-
-        self::assertIsResource($process, 'could not start ' . $bash);
-
-        fclose($pipes[0]);
-        $stdout = (string) stream_get_contents($pipes[1]);
-        $stderr = (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-
-        return [proc_close($process), $stdout, $stderr];
     }
 }

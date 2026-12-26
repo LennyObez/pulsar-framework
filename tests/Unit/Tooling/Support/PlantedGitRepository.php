@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pulsar\Tests\Unit\Tooling\Support;
 
 use FilesystemIterator;
+use Pulsar\Tests\Support\Program;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
@@ -14,18 +15,13 @@ use function array_values;
 use function bin2hex;
 use function chmod;
 use function dirname;
-use function fclose;
 use function file_put_contents;
 use function implode;
 use function is_dir;
-use function is_resource;
 use function mkdir;
-use function proc_close;
-use function proc_open;
 use function random_bytes;
 use function rmdir;
 use function rtrim;
-use function stream_get_contents;
 use function sys_get_temp_dir;
 use function trim;
 use function unlink;
@@ -165,7 +161,7 @@ final class PlantedGitRepository
      */
     private function git(string ...$arguments): string
     {
-        // array_values, because proc_open wants a list and a spread of a variadic
+        // array_values, because a program takes a list and a spread of a variadic
         // does not guarantee one.
         $command = array_values([
             'git',
@@ -178,24 +174,7 @@ final class PlantedGitRepository
             ...$arguments,
         ]);
 
-        $process = proc_open(
-            $command,
-            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
-            $this->path,
-        );
-
-        if (!is_resource($process)) {
-            throw new RuntimeException('could not run git ' . implode(' ', $arguments));
-        }
-
-        fclose($pipes[0]);
-        $stdout = (string) stream_get_contents($pipes[1]);
-        $stderr = (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-
-        $status = proc_close($process);
+        [$status, $stdout, $stderr] = Program::run($command, $this->path);
 
         if ($status !== 0) {
             throw new RuntimeException(

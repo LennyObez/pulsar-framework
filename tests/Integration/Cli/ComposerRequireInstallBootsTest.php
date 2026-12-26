@@ -7,23 +7,18 @@ namespace Pulsar\Tests\Integration\Cli;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Pulsar\Tests\Support\Program;
 
 use function bin2hex;
 use function dirname;
-use function fclose;
 use function file_put_contents;
-use function implode;
 use function is_dir;
-use function is_string;
 use function mkdir;
-use function proc_close;
-use function proc_open;
 use function random_bytes;
 use function realpath;
 use function rmdir;
 use function scandir;
 use function str_replace;
-use function stream_get_contents;
 use function sys_get_temp_dir;
 use function unlink;
 use function var_export;
@@ -247,28 +242,16 @@ final class ComposerRequireInstallBootsTest extends TestCase
     private function runPulsarIn(string $cwd, string ...$arguments): array
     {
         // Built by appending rather than by spreading: a variadic can carry string keys,
-        // so the spread is not a list, and proc_open takes a list.
+        // so the spread is not a list, and a program takes a list.
         $command = [PHP_BINARY, $this->proxy()];
 
         foreach ($arguments as $argument) {
             $command[] = $argument;
         }
 
-        $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-        $process = proc_open($command, $descriptors, $pipes, $cwd);
+        [$status, $stdout, $stderr] = Program::run($command, $cwd);
 
-        self::assertIsResource($process, 'Failed to start: ' . implode(' ', $command));
-
-        $stdout = stream_get_contents($pipes[1]);
-        $stderr = stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-
-        return [
-            proc_close($process),
-            is_string($stdout) ? str_replace("\r\n", "\n", $stdout) : '',
-            is_string($stderr) ? str_replace("\r\n", "\n", $stderr) : '',
-        ];
+        return [$status, str_replace("\r\n", "\n", $stdout), str_replace("\r\n", "\n", $stderr)];
     }
 
     private function removeDirectory(string $path): void

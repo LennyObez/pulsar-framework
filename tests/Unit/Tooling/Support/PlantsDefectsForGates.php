@@ -5,24 +5,19 @@ declare(strict_types=1);
 namespace Pulsar\Tests\Unit\Tooling\Support;
 
 use FilesystemIterator;
+use Pulsar\Tests\Support\Program;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
 
-use function array_values;
 use function bin2hex;
 use function dirname;
-use function fclose;
 use function file_put_contents;
-use function fwrite;
 use function is_dir;
 use function is_file;
 use function mkdir;
-use function proc_close;
-use function proc_open;
 use function random_bytes;
 use function rmdir;
-use function stream_get_contents;
 use function sys_get_temp_dir;
 use function unlink;
 
@@ -118,30 +113,7 @@ trait PlantsDefectsForGates
      */
     protected function runCommand(array $command, ?string $stdin = null, ?string $cwd = null): array
     {
-        // Descriptor 0 is opened and closed rather than inherited: under a parallel
-        // runner the inherited stdin is the pipe the runner uses to feed its worker,
-        // and handing a duplicate of that to an unrelated subprocess is a
-        // coordination hazard for the sake of nothing.
-        $process = proc_open(
-            array_values($command),
-            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
-            $cwd ?? $this->repositoryRoot(),
-        );
-
-        self::assertIsResource($process, 'could not start ' . ($command[0] ?? '<empty command>'));
-
-        if ($stdin !== null) {
-            fwrite($pipes[0], $stdin);
-        }
-
-        fclose($pipes[0]);
-        $stdout = (string) stream_get_contents($pipes[1]);
-        $stderr = (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-
-        return [proc_close($process), $stdout, $stderr];
+        return Program::run($command, $cwd ?? $this->repositoryRoot(), input: $stdin ?? '');
     }
 
     /**

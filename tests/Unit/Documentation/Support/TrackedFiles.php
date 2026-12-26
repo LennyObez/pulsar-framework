@@ -5,19 +5,15 @@ declare(strict_types=1);
 namespace Pulsar\Tests\Unit\Documentation\Support;
 
 use PHPUnit\Framework\Assert;
+use Pulsar\Tests\Support\Program;
 
 use function array_filter;
 use function array_values;
 use function explode;
-use function fclose;
-use function fwrite;
 use function implode;
 use function is_file;
-use function proc_close;
-use function proc_open;
 use function sort;
 use function str_ends_with;
-use function stream_get_contents;
 
 /**
  * What the repository ships, asked of git: tracked files plus new ones .gitignore does not
@@ -35,7 +31,7 @@ final class TrackedFiles
     {
         $files = [];
 
-        foreach (explode("\0", self::git($root, null, 'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', ...$pathspecs)) as $path) {
+        foreach (explode("\0", self::git($root, '', 'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', ...$pathspecs)) as $path) {
             // --cached lists the index, which still names a file deleted but not yet staged.
             if ($path !== '' && str_ends_with($path, $suffix) && is_file($root . '/' . $path)) {
                 $files[] = $path;
@@ -65,20 +61,9 @@ final class TrackedFiles
         return array_values(array_filter(explode("\0", $output), static fn(string $p): bool => $p !== ''));
     }
 
-    private static function git(string $root, ?string $stdin, string ...$arguments): string
+    private static function git(string $root, string $input, string ...$arguments): string
     {
-        $process = proc_open(array_values(['git', ...$arguments]), [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root);
-        Assert::assertIsResource($process, 'git could not be started');
-
-        if ($stdin !== null) {
-            fwrite($pipes[0], $stdin);
-        }
-        fclose($pipes[0]);
-        $output = (string) stream_get_contents($pipes[1]);
-        $error = (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $code = proc_close($process);
+        [$code, $output, $error] = Program::run(array_values(['git', ...$arguments]), $root, input: $input);
 
         // check-ignore answers 1 when nothing is ignored; anything else non-zero is a failure.
         Assert::assertTrue($code === 0 || ($code === 1 && $arguments[0] === 'check-ignore'), 'git ' . $arguments[0] . ' failed: ' . $error);

@@ -8,21 +8,18 @@ use FilesystemIterator;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
+use Pulsar\Tests\Support\Program;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
 
 use function bin2hex;
 use function dirname;
-use function fclose;
 use function file_put_contents;
 use function is_dir;
 use function mkdir;
-use function proc_close;
-use function proc_open;
 use function random_bytes;
 use function rmdir;
-use function stream_get_contents;
 use function sys_get_temp_dir;
 use function unlink;
 
@@ -140,7 +137,7 @@ final class MaliciousCodeGateTest extends TestCase
     {
         $this->write('ok.php', '<?php $x = 1;');
 
-        [$status, , $stderr] = $this->runGate([
+        [$status, , $stderr] = Program::run([
             PHP_BINARY,
             self::SCRIPT,
             '--root=' . $this->fixtureRoot . '/ok.php',
@@ -190,7 +187,7 @@ final class MaliciousCodeGateTest extends TestCase
     #[Test]
     public function itRefusesAReviewedExceptionWhoseCallIsGone(): void
     {
-        [$status, $stdout, $stderr] = $this->runGate([PHP_BINARY, $this->plantFramework()]);
+        [$status, $stdout, $stderr] = Program::run([PHP_BINARY, $this->plantFramework()]);
 
         self::assertSame(1, $status, $stdout . $stderr);
         self::assertStringContainsString('src/Console/Command/ServeCommand.php: process-spawn allows 1 finding(s), 0 present', $stderr);
@@ -206,7 +203,7 @@ final class MaliciousCodeGateTest extends TestCase
         $gate = $this->plantFramework();
         $this->write('src/Console/InteractivePrompt.php', "<?php\nproc_open(\$a, [], \$p);\nproc_open(\$b, [], \$q);\nproc_open(\$c, [], \$r);\n");
 
-        [$status, $stdout, $stderr] = $this->runGate([PHP_BINARY, $gate]);
+        [$status, $stdout, $stderr] = Program::run([PHP_BINARY, $gate]);
 
         self::assertSame(1, $status, $stdout . $stderr);
         self::assertStringContainsString('src/Console/InteractivePrompt.php:4  [process-spawn]', $stderr);
@@ -225,7 +222,7 @@ final class MaliciousCodeGateTest extends TestCase
         self::assertNotSame($source, $blind, 'the gate no longer lists mt_rand; blind it to another call');
         $this->write('gate.php', $blind);
 
-        [$status, $stdout, $stderr] = $this->runGate([PHP_BINARY, $this->fixtureRoot . '/gate.php', '--root=' . $this->fixtureRoot]);
+        [$status, $stdout, $stderr] = Program::run([PHP_BINARY, $this->fixtureRoot . '/gate.php', '--root=' . $this->fixtureRoot]);
 
         self::assertSame(1, $status, "a detector blind to mt_rand() was trusted:\n" . $stdout . $stderr);
         self::assertStringContainsString('planted sample "weak-random" was NOT flagged as weak-random', $stderr);
@@ -266,40 +263,11 @@ final class MaliciousCodeGateTest extends TestCase
      */
     private function invokeGate(string ...$extra): array
     {
-        // array_values, because proc_open wants a list and spreading a variadic does
+        // array_values, because a program takes a list and spreading a variadic does
         // not guarantee one — a named argument would give it a string key.
-        return $this->runGate(array_values(
+        return Program::run(array_values(
             [PHP_BINARY, self::SCRIPT, '--root=' . $this->fixtureRoot, ...$extra],
         ));
-    }
-
-    /**
-     * @param list<string> $command
-     *
-     * @return array{0: int, 1: string, 2: string}
-     */
-    private function runGate(array $command): array
-    {
-        // Descriptor 0 gets its own pipe and is closed at once. An unspecified
-        // descriptor is inherited, and under a parallel runner the inherited stdin
-        // is the pipe the runner uses to feed its worker.
-        $process = proc_open(
-            $command,
-            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
-        );
-
-        self::assertIsResource($process, 'could not start the gate');
-
-        fclose($pipes[0]);
-
-        $stdout = (string) stream_get_contents($pipes[1]);
-        $stderr = (string) stream_get_contents($pipes[2]);
-
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-
-        return [proc_close($process), $stdout, $stderr];
     }
 
     private function removeTree(string $directory): void

@@ -15,12 +15,12 @@ use Pulsar\Compliance\Verification\EvidenceChain;
 use Pulsar\Compliance\Verification\EvidenceChainVerdict;
 use Pulsar\Compliance\Verification\UnverifiableEvidenceChainException;
 use Pulsar\Compliance\Verification\VerificationReport;
+use Pulsar\Tests\Support\Program;
 
 use function bin2hex;
 use function count;
 use function dirname;
 use function explode;
-use function fclose;
 use function file_get_contents;
 use function file_put_contents;
 use function filesize;
@@ -30,12 +30,9 @@ use function is_file;
 use function json_decode;
 use function json_encode;
 use function mkdir;
-use function proc_close;
-use function proc_open;
 use function random_bytes;
 use function rmdir;
 use function scandir;
-use function stream_get_contents;
 use function strlen;
 use function substr;
 use function sys_get_temp_dir;
@@ -403,22 +400,12 @@ final class EvidenceChainResumptionTest extends TestCase
             file_put_contents($script, self::CHILD_SCRIPT);
         }
 
-        $process = proc_open(
+        [$status, $stdout, $stderr] = Program::run(
             [PHP_BINARY, $script, dirname(__DIR__, 4) . '/vendor/autoload.php', $this->path, self::KEY],
-            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
             $this->dir,
         );
 
-        self::assertIsResource($process, 'could not start the evidence collection child process');
-
-        fclose($pipes[0]);
-        $stdout = (string) stream_get_contents($pipes[1]);
-        $stderr = (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-
-        self::assertSame(0, proc_close($process), 'collection child failed: ' . $stdout . $stderr);
+        self::assertSame(0, $status, 'collection child failed: ' . $stdout . $stderr);
         self::assertSame('', trim($stderr), 'collection child wrote to stderr: ' . $stderr);
     }
 

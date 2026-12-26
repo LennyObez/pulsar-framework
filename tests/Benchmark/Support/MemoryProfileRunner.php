@@ -4,20 +4,16 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Benchmark\Support;
 
+use Pulsar\Tests\Support\Program;
 use RuntimeException;
 
-use function fclose;
 use function file_exists;
 use function file_get_contents;
 use function is_array;
-use function is_resource;
 use function is_string;
 use function json_decode;
 use function preg_match;
-use function proc_close;
-use function proc_open;
 use function sprintf;
-use function stream_get_contents;
 use function trim;
 
 use const JSON_THROW_ON_ERROR;
@@ -86,34 +82,7 @@ final class MemoryProfileRunner
             ));
         }
 
-        $descriptors = [
-            0 => ['pipe', 'r'],
-            1 => ['pipe', 'w'],
-            2 => ['pipe', 'w'],
-        ];
-
-        $process = proc_open(
-            $this->command($scriptPath),
-            $descriptors,
-            $pipes,
-        );
-
-        if (!is_resource($process)) {
-            throw new RuntimeException(sprintf(
-                'Failed to spawn memory profiling process for scenario: %s',
-                $scenarioName,
-            ));
-        }
-
-        fclose($pipes[0]);
-
-        $stdout = stream_get_contents($pipes[1]);
-        $stderr = stream_get_contents($pipes[2]);
-
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-
-        $exitCode = proc_close($process);
+        [$exitCode, $stdout, $stderr] = Program::run($this->command($scriptPath));
 
         if ($exitCode !== 0) {
             throw new RuntimeException(sprintf(
@@ -124,7 +93,7 @@ final class MemoryProfileRunner
             ));
         }
 
-        $reported = trim($stdout ?: '');
+        $reported = trim($stdout);
 
         // A cast reads any non-number as 0 bytes, under every budget: a missing
         // measurement must fail, never pass.
@@ -141,7 +110,7 @@ final class MemoryProfileRunner
 
         return [
             'peak_bytes' => $peakBytes,
-            'stdout' => $stdout ?: '',
+            'stdout' => $stdout,
         ];
     }
 

@@ -8,15 +8,12 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
+use Pulsar\Tests\Support\Program;
 use Pulsar\Tests\Unit\Tooling\Support\TemporaryTree;
 
 use function array_merge;
 use function dirname;
-use function fclose;
 use function getenv;
-use function proc_close;
-use function proc_open;
-use function stream_get_contents;
 
 use const PHP_BINARY;
 
@@ -126,25 +123,13 @@ final class KernelBootSmokeGateTest extends TestCase
      */
     private function runCli(string $workingDirectory): array
     {
-        $process = proc_open(
+        return Program::run(
             [PHP_BINARY, self::CLI, 'list'],
-            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
             $workingDirectory,
             // The base path is cleared rather than inherited: this process may be
             // running under one, and the planted tree must be judged on its own
             // configuration rather than on the repository's.
             array_merge(getenv(), ['PULSAR_BASE_PATH' => '']),
         );
-
-        self::assertIsResource($process, 'could not start bin/pulsar');
-
-        fclose($pipes[0]);
-        $stdout = (string) stream_get_contents($pipes[1]);
-        $stderr = (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-
-        return [proc_close($process), $stdout, $stderr];
     }
 }

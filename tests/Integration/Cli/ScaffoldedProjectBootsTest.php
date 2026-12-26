@@ -16,6 +16,7 @@ use Pulsar\Console\Command\NewProject\EnvironmentPreset;
 use Pulsar\Console\Command\NewProject\ProjectPreset;
 use Pulsar\Console\Command\NewProject\SecureEnvGenerator;
 use Pulsar\Console\Command\NewProject\TemplateRegistry;
+use Pulsar\Tests\Support\Program;
 use Pulsar\View\Engine\TemplateCache;
 use Pulsar\View\Engine\TemplateCompiler;
 use Pulsar\View\ViewConfig;
@@ -24,21 +25,16 @@ use function array_keys;
 use function bin2hex;
 use function copy;
 use function dirname;
-use function fclose;
 use function file_get_contents;
 use function file_put_contents;
 use function implode;
 use function is_dir;
-use function is_string;
 use function mkdir;
-use function proc_close;
-use function proc_open;
 use function random_bytes;
 use function realpath;
 use function rmdir;
 use function scandir;
 use function str_replace;
-use function stream_get_contents;
 use function sys_get_temp_dir;
 use function unlink;
 
@@ -106,7 +102,7 @@ final class ScaffoldedProjectBootsTest extends TestCase
         $binary = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'bin' . DIRECTORY_SEPARATOR . 'pulsar';
         self::assertFileExists($binary, 'bin/pulsar must exist to be exercised');
 
-        [$exitCode, $stdout, $stderr] = $this->runProcess([PHP_BINARY, $binary, 'init', 'my-project'], $this->workspace);
+        [$exitCode, $stdout, $stderr] = Program::run([PHP_BINARY, $binary, 'init', 'my-project'], $this->workspace);
 
         self::assertSame(
             0,
@@ -334,25 +330,6 @@ final class ScaffoldedProjectBootsTest extends TestCase
         }
 
         return $projectPath;
-    }
-
-    /**
-     * @param list<string> $command
-     * @return array{int, string, string}
-     */
-    private function runProcess(array $command, string $cwd): array
-    {
-        $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-        $process = proc_open($command, $descriptors, $pipes, $cwd);
-
-        self::assertIsResource($process, 'Failed to start: ' . implode(' ', $command));
-
-        $stdout = stream_get_contents($pipes[1]);
-        $stderr = stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-
-        return [proc_close($process), is_string($stdout) ? $stdout : '', is_string($stderr) ? $stderr : ''];
     }
 
     private function removeDirectory(string $path): void

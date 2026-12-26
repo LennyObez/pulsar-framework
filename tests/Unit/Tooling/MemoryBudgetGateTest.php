@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Tests\Benchmark\Support\MemoryProfileRunner;
 use Pulsar\Tests\Support\Gates\GuardsGate;
+use Pulsar\Tests\Support\Program;
 use RuntimeException;
 
 use function array_combine;
@@ -16,18 +17,14 @@ use function array_diff_assoc;
 use function array_keys;
 use function bin2hex;
 use function count;
-use function fclose;
 use function file_put_contents;
 use function is_dir;
 use function is_file;
 use function json_decode;
 use function mkdir;
-use function proc_close;
-use function proc_open;
 use function random_bytes;
 use function rmdir;
 use function rtrim;
-use function stream_get_contents;
 use function sys_get_temp_dir;
 use function unlink;
 use function var_export;
@@ -226,14 +223,7 @@ final class MemoryBudgetGateTest extends TestCase
     {
         $code = 'echo json_encode(array_map(static fn($k) => (string) ini_get($k), '
             . var_export(array_combine($keys, $keys), true) . '));';
-        $process = proc_open([PHP_BINARY, ...$flags, '-r', $code], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-
-        self::assertIsResource($process, 'could not start a PHP process to read its settings');
-
-        $stdout = (string) stream_get_contents($pipes[1]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        proc_close($process);
+        [, $stdout] = Program::run([PHP_BINARY, ...$flags, '-r', $code]);
 
         /** @var mixed $decoded */
         $decoded = json_decode($stdout, true, 4, JSON_THROW_ON_ERROR);

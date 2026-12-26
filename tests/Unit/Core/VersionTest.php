@@ -8,21 +8,18 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Core\Version;
+use Pulsar\Tests\Support\Program;
 
 use function array_keys;
 use function bin2hex;
 use function dirname;
-use function fclose;
 use function file_get_contents;
 use function file_put_contents;
 use function implode;
 use function json_decode;
 use function mkdir;
-use function proc_close;
-use function proc_open;
 use function random_bytes;
 use function rmdir;
-use function stream_get_contents;
 use function sys_get_temp_dir;
 use function unlink;
 use function var_export;
@@ -191,13 +188,7 @@ final class VersionTest extends TestCase
         ]);
 
         // argv form: no shell, so the script is passed byte for byte on every platform.
-        $process = proc_open([PHP_BINARY, '-r', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-        self::assertIsResource($process);
-        $stdout = (string) stream_get_contents($pipes[1]);
-        $stderr = (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $status = proc_close($process);
+        [$status, $stdout, $stderr] = Program::run([PHP_BINARY, '-r', $script]);
 
         foreach (array_keys($loaders) as $vendor) {
             unlink($vendor . '/composer/installed.php');

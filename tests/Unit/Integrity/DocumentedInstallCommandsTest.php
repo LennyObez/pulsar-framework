@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Pulsar\Tests\Support\FilesystemTestCase;
 use Pulsar\Tests\Support\Gates\GuardsGate;
+use Pulsar\Tests\Support\Program;
 use Pulsar\Tests\Unit\Integrity\Support\PlantsFiles;
 use RecursiveCallbackFilterIterator;
 use RecursiveDirectoryIterator;
@@ -18,26 +19,21 @@ use SplFileInfo;
 use function array_key_exists;
 use function array_keys;
 use function dirname;
-use function fclose;
 use function file_get_contents;
 use function glob;
 use function implode;
 use function in_array;
 use function is_array;
 use function is_file;
-use function is_resource;
 use function is_string;
 use function json_decode;
 use function preg_match;
 use function preg_split;
-use function proc_close;
-use function proc_open;
 use function rtrim;
 use function sort;
 use function sprintf;
 use function str_replace;
 use function str_starts_with;
-use function stream_get_contents;
 use function strtolower;
 use function trim;
 
@@ -488,23 +484,9 @@ final class DocumentedInstallCommandsTest extends FilesystemTestCase
             $command[] = $argument;
         }
 
-        $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-        $process = proc_open($command, $descriptors, $pipes);
+        [$status, $stdout] = Program::run($command);
 
-        if (!is_resource($process)) {
-            return null;
-        }
-
-        $stdout = stream_get_contents($pipes[1]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $status = proc_close($process);
-
-        if ($status !== 0 || !is_string($stdout)) {
-            return null;
-        }
-
-        return $stdout;
+        return $status === 0 ? $stdout : null;
     }
 
     /**
