@@ -9,7 +9,6 @@ use NoDiscard;
 use Pulsar\Api\Api;
 
 use function dirname;
-use function is_string;
 
 /**
  * The single declaration of the framework's version: composer.json carries none, the release tag is
@@ -73,17 +72,18 @@ final class Version
      * What a vendor tree's dataset says of the framework, or null unless it installed THIS copy:
      * another tree registered in the process may list another copy, or none.
      *
-     * @param array<string, mixed> $framework
+     * @param array{pretty_version?: string|null, install_path?: string|null, ...} $framework
      */
     private static function versionOfThisCopy(array $framework): ?string
     {
-        $pretty = $framework['pretty_version'] ?? null;
         $installPath = $framework['install_path'] ?? null;
 
-        if (!is_string($installPath) || realpath($installPath) !== realpath(dirname(__DIR__, 2))) {
+        if ($installPath === null || realpath($installPath) !== realpath(dirname(__DIR__, 2))) {
             return null;
         }
 
-        return is_string($pretty) && $pretty !== '' ? $pretty : null;
+        $pretty = $framework['pretty_version'] ?? null;
+
+        return $pretty === '' ? null : $pretty;
     }
 }
