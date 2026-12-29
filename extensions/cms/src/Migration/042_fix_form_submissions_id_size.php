@@ -22,7 +22,7 @@ return new class implements MigrationInterface {
         $driver = $connection->driver();
 
         match ($driver) {
-            Driver::SQLite => $this->upSqlite($connection),
+            Driver::SQLite => $this->rebuild($connection, 36),
             Driver::MySQL => $connection->execute(
                 'ALTER TABLE cms_form_submissions MODIFY COLUMN id VARCHAR(36) NOT NULL',
             ),
@@ -37,7 +37,7 @@ return new class implements MigrationInterface {
         $driver = $connection->driver();
 
         match ($driver) {
-            Driver::SQLite => $this->downSqlite($connection),
+            Driver::SQLite => $this->rebuild($connection, 32),
             Driver::MySQL => $connection->execute(
                 'ALTER TABLE cms_form_submissions MODIFY COLUMN id VARCHAR(32) NOT NULL',
             ),
@@ -48,15 +48,17 @@ return new class implements MigrationInterface {
     }
 
     /**
-     * SQLite cannot ALTER COLUMN, so we rebuild the table with the correct size.
+     * SQLite changes no column in place: a new table takes the rows over, and the name. The columns are named one by one,
+     * since a later migration may have left one behind. The runner holds the transaction.
      */
-    private function upSqlite(ConnectionInterface $connection): void
+    private function rebuild(ConnectionInterface $connection, int $lengthOfId): void
     {
-        // Transaction managed by MigrationRunner (no explicit BEGIN needed)
+        $columns = 'id, form_block_id, content_id, tenant_id, data, ip_hash, user_agent_hash, submitted_at, evidence_hash, '
+            . 'is_read, is_spam, spam_score, spam_reason';
 
-        $connection->execute(<<<'SQL'
-            CREATE TABLE cms_form_submissions_new (
-                id VARCHAR(36) NOT NULL PRIMARY KEY,
+        $connection->execute(<<<SQL
+            CREATE TABLE cms_form_submissions_rebuilt (
+                id VARCHAR($lengthOfId) NOT NULL PRIMARY KEY,
                 form_block_id VARCHAR(64) NOT NULL,
                 content_id VARCHAR(36) NOT NULL,
                 tenant_id VARCHAR(36),
@@ -72,62 +74,15 @@ return new class implements MigrationInterface {
             )
             SQL);
 
-        $connection->execute(<<<'SQL'
-            INSERT INTO cms_form_submissions_new
-                SELECT * FROM cms_form_submissions
-            SQL);
-
+        $connection->execute("INSERT INTO cms_form_submissions_rebuilt ($columns) SELECT $columns FROM cms_form_submissions");
         $connection->execute('DROP TABLE cms_form_submissions');
-        $connection->execute('ALTER TABLE cms_form_submissions_new RENAME TO cms_form_submissions');
+        $connection->execute('ALTER TABLE cms_form_submissions_rebuilt RENAME TO cms_form_submissions');
 
-        // Recreate indexes lost during table rebuild
         $this->recreateIndexes($connection);
-
-        // Commit managed by MigrationRunner
     }
 
     /**
-     * Reverse the SQLite rebuild (shrink back to VARCHAR(32)).
-     */
-    private function downSqlite(ConnectionInterface $connection): void
-    {
-        // Transaction managed by MigrationRunner (no explicit BEGIN needed)
-
-        $connection->execute(<<<'SQL'
-            CREATE TABLE cms_form_submissions_old (
-                id VARCHAR(32) NOT NULL PRIMARY KEY,
-                form_block_id VARCHAR(64) NOT NULL,
-                content_id VARCHAR(36) NOT NULL,
-                tenant_id VARCHAR(36),
-                data TEXT NOT NULL DEFAULT '{}',
-                ip_hash VARCHAR(128) NOT NULL,
-                user_agent_hash VARCHAR(128) NOT NULL,
-                submitted_at TEXT NOT NULL,
-                evidence_hash VARCHAR(128) NOT NULL,
-                is_read INTEGER NOT NULL DEFAULT 0,
-                is_spam INTEGER NOT NULL DEFAULT 0,
-                spam_score REAL NOT NULL DEFAULT 0.0,
-                spam_reason TEXT
-            )
-            SQL);
-
-        $connection->execute(<<<'SQL'
-            INSERT INTO cms_form_submissions_old
-                SELECT * FROM cms_form_submissions
-            SQL);
-
-        $connection->execute('DROP TABLE cms_form_submissions');
-        $connection->execute('ALTER TABLE cms_form_submissions_old RENAME TO cms_form_submissions');
-
-        $this->recreateIndexes($connection);
-
-        // Commit managed by MigrationRunner
-    }
-
-    /**
-     * The indexes migration 036 puts on the table, restated because dropping the table
-     * takes them with it. Both directions rebuild, so both need them; they were written
-     * out twice here and have to stay identical to 036's list to survive the round trip.
+     * The indexes that migration 036 puts on the table: dropping the table takes them with it.
      */
     private function recreateIndexes(ConnectionInterface $connection): void
     {

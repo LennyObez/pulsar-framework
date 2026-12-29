@@ -84,6 +84,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **CMS content, comments and forum posts are cleaned alike on every libxml release**, with nothing added around the text and nothing lost from an `<iframe>`.
 - **Bundled extension manifests declare the framework version they ship with**, as their `version`, their `pulsar.min_version` and every floor on a bundled sibling.
 - **The MCP server reports the framework version in `serverInfo`** instead of a constant of its own.
+- **Every bundled extension creates its tables and takes them back on SQLite, MySQL and PostgreSQL**, and a test does both on each engine. `DialectInterface::supportsNullsOrdering()` is true for PostgreSQL only: SQLite takes a `NULLS` clause in `ORDER BY`, and refuses it in an index.
 
 ### Security
 

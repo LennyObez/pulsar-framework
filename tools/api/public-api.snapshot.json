@@ -120187,7 +120187,6 @@
         "Pulsar\\Extension\\Cms\\Internal\\Security\\ClientFingerprintResolver",
         "Pulsar\\Extension\\Cms\\Internal\\Security\\CmsKeyManager",
         "Pulsar\\Extension\\Cms\\Internal\\Security\\CmsRateLimiter",
-        "Pulsar\\Extension\\Cms\\Internal\\Security\\QrCodeEncoder",
         "Pulsar\\Extension\\Cms\\Internal\\Security\\SafeHttpClient",
         "Pulsar\\Extension\\Cms\\Internal\\Seo\\ArticleStructuredDataGenerator",
         "Pulsar\\Extension\\Cms\\Internal\\Seo\\FeedGenerator",

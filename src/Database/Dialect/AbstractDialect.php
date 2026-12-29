@@ -97,7 +97,7 @@ abstract readonly class AbstractDialect implements DialectInterface
      * identifier. `NULLS FIRST|LAST` is emitted only where the engine has it, and only
      * when the caller asked: left unset it means "whatever this engine does by default",
      * which is not the same as either answer — PostgreSQL puts NULLs first under `DESC`
-     * and last under `ASC`, SQLite first under both.
+     * and last under `ASC`, MySQL and SQLite the other way round.
      */
     protected function compileIndexColumn(IndexColumn $column): string
     {

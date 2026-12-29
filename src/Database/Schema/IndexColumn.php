@@ -15,13 +15,13 @@ use Pulsar\Api\Api;
  * an ascending one backwards, and only the first can stop early.
  *
  * `$nullsLast` is separate from the direction because the engines disagree about the
- * default. PostgreSQL sorts NULLs first under `DESC` and last under `ASC`; SQLite sorts
- * them first either way. A column that is nullable and ordered therefore has three
+ * default. PostgreSQL sorts NULLs first under `DESC` and last under `ASC`; MySQL and SQLite
+ * do the opposite. A column that is nullable and ordered therefore has three
  * distinguishable states, not two, and leaving it null here means "whatever this engine
  * does" rather than any particular answer.
  *
  * Not every engine can express the ordering. MySQL has honoured `DESC` in an index since
- * 8.0 and has no `NULLS` clause at all; ask
+ * 8.0, and only PostgreSQL takes a `NULLS` clause there; ask
  * {@see \Pulsar\Database\Dialect\DialectInterface::supportsNullsOrdering()} before relying
  * on that half. Getting it wrong costs a scan direction, never a wrong row.
  * @api
