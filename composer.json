@@ -19,7 +19,7 @@
     "ext-simplexml": "*",
     "ext-sodium": "*",
     "ext-zip": "*",
-    "league/commonmark": "^2.6",
+    "league/commonmark": "^2.12",
     "psr/cache": "^3.0",
     "psr/container": "^2.0",
     "psr/event-dispatcher": "^1.0",
