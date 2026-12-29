@@ -1,18 +1,19 @@
 # Installation guide
 
-Pulsar Framework 1.0.0-rc.12: Installation and setup for PHP 8.5 HMVC applications targeting regulated, mission-critical domains.
+Pulsar Framework 1.0.0-rc.12: Installation and setup for PHP 8.6 HMVC applications targeting regulated, mission-critical domains.
 
 ## System requirements
 
 | Requirement   | Minimum Version | Notes                                                                      |
 | ------------- | --------------- | -------------------------------------------------------------------------- |
-| PHP           | 8.5.0           | CLI and web SAPI                                                           |
+| PHP           | 8.6.1           | CLI and web SAPI                                                           |
 | Composer      | 2.6+            | Dependency management                                                      |
 | ext-ctype     | (bundled)       | Character type checking                                                    |
 | ext-curl      | (bundled)       | Outbound HTTP (fetcher, OAuth2 client, webhook delivery)                   |
 | ext-dom       | (bundled)       | XML parsing for SVG/PDF metadata validation (CMS/Accessibility extensions) |
 | ext-exif      | (bundled)       | Image-metadata extraction (CMS media pipeline, photo upload validators)    |
 | ext-fileinfo  | (bundled)       | MIME-type detection on uploaded files                                      |
+| ext-filter    | (bundled)       | Validation of addresses, URLs and numbers                                  |
 | ext-gd        | (bundled)       | Image processing pipeline (CMS thumbnails, accessibility contrast checks)  |
 | ext-json      | (bundled)       | JSON encoding/decoding                                                     |
 | ext-libxml    | (bundled)       | Underlying XML parser used by ext-dom and ext-simplexml                    |
@@ -20,14 +21,21 @@ Pulsar Framework 1.0.0-rc.12: Installation and setup for PHP 8.5 HMVC applicatio
 | ext-openssl   | (bundled)       | TLS for outbound HTTP, JWT signing fallbacks (libsodium remains primary)   |
 | ext-pcre      | (bundled)       | Regular expression support                                                 |
 | ext-pdo       | (bundled)       | Database abstraction                                                       |
+| ext-session   | (bundled)       | Interfaces the session handlers implement                                  |
 | ext-simplexml | (bundled)       | OAS / RSS / sitemap fixture parsing                                        |
 | ext-sodium    | (bundled)       | Cryptographic operations (HMAC chain, AEAD, KDF — see ADR-0006)            |
+| ext-tokenizer | (bundled)       | Reading PHP source: template compiler, code generators, translation keys   |
 | ext-zip       | (bundled)       | Asset bundle export, language-pack archives, OAS bundle ingestion          |
+| ext-zlib      | (bundled)       | Compression of responses, cached values and archives                       |
 | ext-opcache   | (recommended)   | Required for JIT and preloading                                            |
 | ext-apcu      | (optional)      | In-memory caching for config/routing                                       |
+| ext-gmp       | (optional)      | Verification of Privacy Pass tokens                                        |
+| ext-grpc      | (optional)      | gRPC server adapter built on the PHP extension                             |
 | ext-iconv     | (optional)      | Optimised slug generation                                                  |
+| ext-imagick   | (optional)      | CMS image processing instead of ext-gd, PDF thumbnails                     |
 | ext-intl      | (optional)      | ICU MessageFormat, number/date/currency formatting                         |
 | ext-redis     | (optional)      | Redis-backed sessions and caching                                          |
+| ext-shmop     | (optional)      | Shared-memory configuration store                                          |
 
 ### Migration note: rc.10 → rc.11
 
@@ -45,8 +53,8 @@ php -m | grep -E '^(curl|dom|exif|fileinfo|gd|libxml|openssl|simplexml|zip)$'
 
 All listed extensions should appear. Missing extensions are typically
 installed by adding the matching package on Debian/Ubuntu (`apt install
-php8.5-curl php8.5-gd php8.5-zip php8.5-xml`), Alpine
-(`apk add php85-curl php85-gd php85-zip php85-dom php85-exif`), or via
+php8.6-curl php8.6-gd php8.6-zip php8.6-xml`), Alpine
+(`apk add php86-curl php86-gd php86-zip php86-dom php86-exif`), or via
 the relevant `docker-php-ext-install` line in your Dockerfile.
 
 ## Installation via Composer
@@ -293,7 +301,7 @@ Pulsar Framework Diagnostics
   Routes:       1 registered
 
 [INFO] PHP Environment
-  Version:      8.5.0
+  Version:      8.6.1
   SAPI:         cli
   OS:           Linux
   Architecture: 64-bit
@@ -356,7 +364,7 @@ See [Runtime](runtime.md) for full persistent runtime documentation including co
 
 ### Windows
 
-Pulsar runs on Windows with PHP 8.5+. Some notes:
+Pulsar runs on Windows with PHP 8.6+. Some notes:
 
 - Use `php bin/pulsar` from PowerShell or CMD. All CLI commands work cross-platform.
 - Copy config stubs with `xcopy` instead of `cp`: `xcopy vendor\pulsar\framework\config config\ /E /I`
@@ -372,7 +380,7 @@ No special considerations. All commands work as documented.
 
 For containerized deployments, your Dockerfile should:
 
-1. Use an official PHP 8.5 image (e.g., `php:8.5-fpm-alpine` or `php:8.5-cli-alpine`).
+1. Use an official PHP 8.6 image (e.g., `php:8.6-fpm-alpine` or `php:8.6-cli-alpine`).
 2. Install the required extensions: `ctype`, `mbstring`, `pdo`, `sodium`, `opcache`.
 3. Install Composer and run `composer install --no-dev --optimize-autoloader`.
 4. Set the document root to `public/`.
@@ -381,7 +389,7 @@ For containerized deployments, your Dockerfile should:
 Example minimal Dockerfile:
 
 ```dockerfile
-FROM php:8.5-fpm-alpine
+FROM php:8.6-fpm-alpine
 
 RUN docker-php-ext-install pdo pdo_mysql opcache
 

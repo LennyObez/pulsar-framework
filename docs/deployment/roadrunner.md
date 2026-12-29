@@ -4,7 +4,7 @@ This guide covers deploying a Pulsar application with RoadRunner. RoadRunner is 
 
 ## Prerequisites
 
-- PHP 8.5+
+- PHP 8.6+
 - RoadRunner binary (`rr`)
 - `spiral/roadrunner-http` Composer package
 - Pulsar application with `config/runtime.php` set to `driver => 'roadrunner'` or `'auto'`
@@ -106,7 +106,7 @@ Both Pulsar and RoadRunner enforce recycling limits. The first threshold reached
 ### Dockerfile
 
 ```dockerfile
-FROM php:8.5-cli
+FROM php:8.6-cli
 
 # Install PHP extensions
 RUN docker-php-ext-install pdo_pgsql intl opcache

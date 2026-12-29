@@ -39,7 +39,7 @@ final class ComposerJsonGeneratorTest extends TestCase
         self::assertSame('app/my-health-app', $decoded['name']);
         $require = $decoded['require'];
         assert(is_array($require));
-        self::assertSame('>=8.5', $require['php']);
+        self::assertSame('>=' . Version::PHP_LINE, $require['php']);
     }
 
     /**

@@ -73,7 +73,7 @@ final class ComposerJsonGenerator
             'type' => 'project',
             'license' => 'proprietary',
             'require' => [
-                'php' => '>=8.5',
+                'php' => '>=' . Version::PHP_LINE,
                 self::FRAMEWORK_PACKAGE => self::FRAMEWORK_CONSTRAINT,
             ],
             'autoload' => [

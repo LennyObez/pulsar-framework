@@ -23,7 +23,7 @@ The path from an empty directory to a running application.
 - [Bootstrap](bootstrap.md) — How to wire the Pulsar kernel in an HTTP entry point.
 - [Configuration](configuration.md) — Pulsar provides a typed configuration system that loads settings from PHP files, environment variables, and optional `.env` files.
 - [Repository structure](repository-structure.md) — This page names the **top-level directories** and what each is for.
-- [PHP feature matrix](php-feature-matrix.md) — Which PHP 8.5 features the framework uses, and what each one buys.
+- [PHP feature matrix](php-feature-matrix.md) — Which features of PHP the framework uses, and what each one buys.
 - [Upgrade guide: 0.x to 1.0.0-rc.12](upgrade.md) — This guide covers the migration path from Pulsar 0.x (pre-alpha/alpha) to 1.0.0-rc.12.
 
 ## Working in a project
@@ -50,7 +50,7 @@ Requests, responses, and everything between them.
 - [Form extension](forms.md) — The Form extension provides a comprehensive, security-first form building system for Pulsar applications.
 - [Asset serving](assets.md) — How to serve CSS, JavaScript, images, and other static files from a Pulsar project.
 - [API Tooling](api-tooling.md) — Pulsar provides a complete API layer for building secure, documented, and standards-compliant REST APIs.
-- [gRPC Extension](grpc.md) — Pulsar's gRPC extension provides first-class support for building gRPC services with PHP 8.5+.
+- [gRPC Extension](grpc.md) — Pulsar's gRPC extension provides first-class support for building gRPC services with PHP 8.6+.
 
 ## Views, UI and language
 
@@ -173,7 +173,7 @@ Deployment targets, and what to watch once it is deployed.
 
 Release policy, support windows, and the process around changes.
 
-- [PRD — Pulsar Framework 1.0.0](prd-1.0.0.md) — Pulsar 1.0.0 is the first stable release of a PHP 8.5+ HMVC framework for regulated, mission-critical domains.
+- [PRD — Pulsar Framework 1.0.0](prd-1.0.0.md) — Pulsar 1.0.0 is the first stable release of a PHP 8.6+ HMVC framework for regulated, mission-critical domains.
 - [Long-term support plan](lts-plan.md) — This document describes Pulsar's release cadence, support windows, and what each support tier includes.
 - [Deprecation policy](deprecation-policy.md) — Pulsar follows semantic versioning for all public API surfaces.
 - [Dependabot security PR policy and SLA](dependabot-sla.md) — This document records the project's policy for handling Dependabot security PRs.

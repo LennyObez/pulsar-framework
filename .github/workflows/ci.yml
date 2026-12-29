@@ -27,7 +27,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version-file: .php-version
           # imagick + gd are loaded so Psalm/PHPStan can resolve the
@@ -118,6 +118,14 @@ jobs:
       # parallel execution.
       - name: PSR-4 autoload conformance
         run: composer autoload:check
+
+      # What PHP says while it declares a class reaches the log of every application.
+      - name: Every class loads without a message
+        run: composer classes:load
+
+      # Templates, settings and scaffolding packs are read by no analyser.
+      - name: Every file compiles without a message
+        run: composer files:compile
 
       - name: Boundary enforcement (Deptrac)
         run: composer boundary:deptrac
@@ -220,8 +228,9 @@ jobs:
     runs-on: ubuntu-latest
     # No coverage here: this job is the fast signal. Coverage moved to php-coverage,
     # which shards it — see the comment there for why it could not stay.
+    #
+    # It waits for no other job: a finding of a static check says nothing of the tests.
     timeout-minutes: 30
-    needs: php-quality
 
     services:
       mysql:
@@ -293,7 +302,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version-file: .php-version
           # Load the REAL optional extensions so the driver contract tests, the
@@ -489,7 +498,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version-file: .php-version
           extensions: pdo_mysql, pdo_pgsql, pdo_sqlite, redis, memcached, apcu, igbinary, zstd
@@ -568,7 +577,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version-file: .php-version
           coverage: none
@@ -614,7 +623,6 @@ jobs:
     name: PHP Tests (Windows)
     runs-on: windows-latest
     timeout-minutes: 30
-    needs: php-quality
 
     defaults:
       run:
@@ -638,7 +646,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version-file: .php-version
           # The Windows-installable subset. redis and memcached are omitted on
@@ -723,7 +731,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version-file: .php-version
           extensions: sodium, pdo_sqlite
@@ -847,7 +855,7 @@ jobs:
           # against nothing and Infection mutates nothing, silently passing.
           fetch-depth: 0
 
-      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version-file: .php-version
           extensions: pdo_sqlite, sodium
@@ -909,7 +917,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version-file: .php-version
           extensions: pdo_sqlite, sodium
@@ -991,7 +999,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version-file: .php-version
           # This matrix includes windows-latest, where none of these is enabled by
@@ -1081,7 +1089,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version-file: .php-version
           coverage: none
@@ -1136,7 +1144,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version-file: .php-version
           extensions: pdo_sqlite, sodium

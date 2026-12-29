@@ -22,11 +22,11 @@ finished thinking.
 
 The status vocabulary, from [`0000-template.md`](0000-template.md):
 
-| Status | Meaning |
-| --- | --- |
-| **Proposed** | Written, not yet decided. |
-| **Accepted** | In force. The code is expected to match it, and a reviewer may cite it. |
-| **Deprecated** | The decision was made and never took effect, or no longer applies, and nothing replaced it. |
+| Status                     | Meaning                                                                                                                     |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Proposed**               | Written, not yet decided.                                                                                                   |
+| **Accepted**               | In force. The code is expected to match it, and a reviewer may cite it.                                                     |
+| **Deprecated**             | The decision was made and never took effect, or no longer applies, and nothing replaced it.                                 |
 | **Superseded by ADR-NNNN** | A later record replaces it. Read the successor for what is in force; read this one for why the earlier answer looked right. |
 
 **Nothing is deleted.** A superseded record is not a mistake to be tidied away —
@@ -50,7 +50,7 @@ decisions that look severe out of context:
 That is [ADR-0060](0060-a-check-never-observed-to-fail-is-indistinguishable-from-no-check.md).
 It is why several gates carry a negative test that plants a defect and watches the
 gate refuse it, why suppression baselines may only shrink, and why a compliance
-control reports what a deployment was *observed* doing rather than what its
+control reports what a deployment was _observed_ doing rather than what its
 configuration asks for.
 
 ## Proposing a change
@@ -62,7 +62,7 @@ agreed. This saves writing code against a design that will not be accepted. See
 
 <!-- BEGIN GENERATED INDEX -->
 
-**81 records: 75 in force, 6 superseded or deprecated.**
+**82 records: 76 in force, 6 superseded or deprecated.**
 
 ### In force
 
@@ -143,6 +143,7 @@ agreed. This saves writing code against a design that will not be accepted. See
 | 0079 | [A classifier that did not look is not a clean bill of health](0079-a-classifier-that-did-not-look-is-not-a-clean-bill-of-health.md) | Accepted. Adds one `#[Api(since: '1.0.0-rc.12')]` decorator over |
 | 0080 | [An inference nobody recorded is one nobody can defend](0080-an-inference-nobody-recorded-is-one-nobody-can-defend.md) | Accepted. Adds `Pulsar\AI\Audit\` — one `#[Api]` decorator over |
 | 0081 | [A release candidate admits repairs of what it already claims](0081-a-release-candidate-admits-repairs-of-what-it-already-claims.md) | Accepted. Governs every change between 1.0.0-rc.12 and the `v1.0.0` tag, and lapses at that |
+| 0082 | [One line of PHP is supported](0082-one-line-of-php-is-supported.md) | Accepted. Decided by the maintainer on 26 December 2026. Governs the PHP version that |
 
 ### Superseded or deprecated
 

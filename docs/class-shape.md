@@ -14,13 +14,14 @@ Both answers depend on statements elsewhere in the tree, such as a write from an
 
 ## What PHP allows
 
-The verdicts rest on these rules of PHP 8.5:
+The verdicts rest on these rules of PHP 8.6:
 
 | Rule                                                                      | What PHP does               |
 | ------------------------------------------------------------------------- | --------------------------- |
 | `readonly` without a declared type                                        | Compile error               |
 | `readonly` on a static property                                           | Compile error               |
-| `readonly` on a property with a default value                             | Compile error               |
+| `readonly` on a property with a default value                             | Allowed, the default is set |
+| Writing such a property again in the constructor                          | Error                       |
 | `readonly` on a hooked property, `get` or `set`                           | Compile error               |
 | Indirect modification of a `readonly` property (`$this->items[] = $item`) | Error, even while building  |
 | Initialising a `readonly` property from a static factory of the class     | Allowed                     |

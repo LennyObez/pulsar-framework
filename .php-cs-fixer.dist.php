@@ -23,12 +23,12 @@ $finder = PhpCsFixer\Finder::create()
 
 return (new PhpCsFixer\Config)
     ->setRiskyAllowed(true)
+    // The fixer refuses a line of PHP newer than the ones it lists. The syntax it reads here is older.
+    ->setUnsupportedPhpVersionAllowed(true)
     ->setRules([
         '@PER-CS2.0' => true,
         '@PER-CS2.0:risky' => true,
-        // PHP 8.5 migration ruleset (nests @PHP8x4Migration and every earlier one,
-        // so listing the older sets would be redundant). The un-suffixed
-        // @PHP85Migration/@PHP84Migration aliases are deprecated for removal in 4.0.
+        // The newest migration ruleset of a released fixer; it nests every earlier one.
         '@PHP8x5Migration' => true,
         'declare_strict_types' => true,
         'strict_param' => true,

@@ -5,7 +5,7 @@ This guide walks you through installing and configuring the Pulsar Analytics ext
 ## Prerequisites
 
 - A working Pulsar Framework application (v1.0.0+)
-- PHP 8.5 or later
+- PHP 8.6 or later
 - Composer installed
 - A supported database (PostgreSQL, MySQL, or SQLite)
 

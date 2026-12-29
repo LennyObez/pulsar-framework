@@ -3,6 +3,11 @@
   "description": "Pulsar Studio — development console extension",
   "type": "pulsar-extension",
   "license": "Apache-2.0",
+  "require": {
+    "php": "^8.6",
+    "ext-mbstring": "*",
+    "ext-pdo": "*"
+  },
   "autoload": {
     "psr-4": {
       "Pulsar\\Extension\\Studio\\": "src/"

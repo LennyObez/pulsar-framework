@@ -25,6 +25,12 @@ final class Version
     /** Pre-release suffix including the leading hyphen, or '' for stable releases. */
     public const string PRERELEASE_SUFFIX = '-rc.12';
 
+    /** The minor line of PHP that the framework is written for: a new application and a new extension ask for it. */
+    public const string PHP_LINE = '8.6';
+
+    /** The oldest release of that line without a published advisory when it was chosen, as composer.json requires it. */
+    public const string REQUIRED_PHP = '8.6.1';
+
     /**
      * The Composer package name of the framework itself.
      *

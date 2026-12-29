@@ -4,7 +4,7 @@ This guide covers deploying a Pulsar application with the built-in persistent HT
 
 ## Prerequisites
 
-- PHP 8.5+ with `ext-sockets` enabled
+- PHP 8.6+ with `ext-sockets` enabled
 - A process supervisor (systemd, supervisord, Docker) for automatic restarts
 - A reverse proxy (nginx, Caddy) for TLS termination in production
 
@@ -152,7 +152,7 @@ stderr_logfile=/var/log/pulsar/runtime-%(process_num)02d-error.log
 ### Dockerfile
 
 ```dockerfile
-FROM php:8.5-cli
+FROM php:8.6-cli
 
 # Install ext-sockets and other extensions
 RUN docker-php-ext-install sockets pdo_pgsql intl opcache

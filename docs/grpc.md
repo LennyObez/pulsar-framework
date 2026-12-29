@@ -1,6 +1,6 @@
 # gRPC Extension
 
-Pulsar's gRPC extension provides first-class support for building gRPC services with PHP 8.5+. It integrates with Pulsar's interceptor pipeline, security model, and observability stack.
+Pulsar's gRPC extension provides first-class support for building gRPC services with PHP 8.6+. It integrates with Pulsar's interceptor pipeline, security model, and observability stack.
 
 ## Prerequisites
 

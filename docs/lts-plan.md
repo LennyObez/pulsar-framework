@@ -46,11 +46,11 @@ This gives teams a comfortable upgrade window. You do not need to jump to the la
 
 Pulsar follows PHP's own support timeline. The minimum PHP version required by each Pulsar release is locked at release time and never changes within that release line.
 
-| Pulsar version | Minimum PHP | Rationale                                                                  |
-| -------------- | ----------- | -------------------------------------------------------------------------- |
-| 1.0.x          | 8.5         | Uses PHP 8.5 language features (pipe operator, clone-with, property hooks) |
+| Pulsar version | Minimum PHP | Rationale                                                                                                                                                                   |
+| -------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.0.x          | 8.6         | The newest stable line when 1.0.0 is released, so that its three years start with the longest support that PHP gives ([ADR-0082](adr/0082-one-line-of-php-is-supported.md)) |
 
-When PHP 8.5 reaches end of life, Pulsar will drop it in the next major release, not in a minor or patch. Teams running Pulsar 1.0.x on PHP 8.5 can continue to do so for the full 3-year LTS window regardless of PHP's own EOL schedule.
+When PHP 8.6 reaches end of life, Pulsar will drop it in the next major release, not in a minor or patch. Teams running Pulsar 1.0.x on PHP 8.6 can continue to do so for the full 3-year LTS window regardless of PHP's own EOL schedule.
 
 Future major releases will adopt the latest stable PHP version at the time of release, giving the community a clear signal about when to plan PHP upgrades.
 

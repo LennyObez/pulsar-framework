@@ -47,7 +47,7 @@ final readonly class DockerfileGenerator
         $lines = [
             sprintf('FROM php:%s-cli-alpine', $this->config->phpVersion),
             '',
-            'ARG PHP_VERSION=8.5',
+            sprintf('ARG PHP_VERSION=%s', $this->config->phpVersion),
             'ARG MEMORY_LIMIT=512M',
             'ARG XDEBUG=1',
             '',

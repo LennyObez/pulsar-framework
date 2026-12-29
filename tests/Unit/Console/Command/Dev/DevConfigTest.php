@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Console\Command\Dev\DevConfig;
+use Pulsar\Core\Version;
 
 #[CoversClass(DevConfig::class)]
 final class DevConfigTest extends TestCase
@@ -18,7 +19,7 @@ final class DevConfigTest extends TestCase
     {
         $config = new DevConfig();
 
-        self::assertSame('8.5', $config->phpVersion);
+        self::assertSame(Version::PHP_LINE, $config->phpVersion);
         self::assertSame('pgsql', $config->database);
         self::assertTrue($config->redis);
         self::assertTrue($config->mailpit);
@@ -75,7 +76,7 @@ final class DevConfigTest extends TestCase
     {
         $config = DevConfig::fromArray([]);
 
-        self::assertSame('8.5', $config->phpVersion);
+        self::assertSame(Version::PHP_LINE, $config->phpVersion);
         self::assertSame('pgsql', $config->database);
         self::assertTrue($config->redis);
     }

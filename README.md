@@ -2,7 +2,7 @@
 
 <div align="center">
   <!-- Logo placeholder intentionally omitted until branding is finalized -->
-  <h3>Next-generation PHP 8.5+ HMVC framework for security-critical, regulated systems</h3>
+  <h3>Next-generation PHP 8.6+ HMVC framework for security-critical, regulated systems</h3>
 </div>
 
 <div align="center">
@@ -18,9 +18,8 @@
 The badge is pinned to `main` and reports the last run there, which is not the
 same as "current": development happens on branches, so between merges it can be
 weeks old. Click it for the run list rather than reading the colour as today's
-state. A `php 8.5+` shield used to sit beside it; it asserted nothing a build
-could contradict — `composer.json` requires `>=8.5.1` and is the only thing worth
-reading for that — so it is gone rather than decorative.
+state. No shield names a PHP version: `composer.json` is what a build obeys, and
+the place to read it.
 
 ## What this repository can actually show you
 
@@ -88,7 +87,7 @@ Pulsar is built for teams that need:
 - Audit trails, tamper-evident logging, and compliance-mappable controls out of the box
 - Deterministic boot pipelines and explicit module boundaries (no auto-wiring surprises)
 - A framework that ships its own observability stack (no vendor lock-in)
-- PHP 8.5+ with strict typing, static analysis at max level, and performance budgets in CI
+- PHP 8.6+ with strict typing, static analysis at max level, and performance budgets in CI
 
 ## Who this is _not_ for
 
@@ -230,7 +229,7 @@ During the RC phase, breaking changes to `#[Api]` symbols require explicit chang
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Composer 2.7+
 - Node.js (for optional docs/UI tooling) + pnpm
 

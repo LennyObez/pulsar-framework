@@ -167,6 +167,20 @@ Both still ship in rc.12, so nothing breaks yet; `pulsar/observability` (`"repla
 
 Every name above is relative to `Pulsar\Extension\`. The full mapping, internal classes included, is in each extension's `DEPRECATED.md`. Remove the two old entries from `config/extensions.php` once nothing imports them.
 
+### PHP 8.6 is required
+
+`composer.json` requires PHP 8.6.1 or later, so Composer refuses the framework on PHP 8.5, and on 8.6.0, which has published advisories. [ADR-0082](adr/0082-one-line-of-php-is-supported.md) says why one line of PHP is supported.
+
+1. **Move every PHP that runs the application**: the web server's, the one of the console and of the scheduled tasks, the workers' and the one of your checks. `php bin/pulsar doctor` names the version it runs on.
+2. **Look at the extensions of PHP that you use beside the required ones.** An extension from PECL may follow a new line of PHP with some delay. `composer check-platform-reqs` compares what is installed with what your packages require.
+3. **In your `composer.json`**, set `"php": ">=8.6"`, and the same version in `config.platform.php` if you have that key.
+4. **Read your own code against [PHP's own guide](https://www.php.net/manual/en/migration86.php).** Three changes concern an application most:
+   - a session handler that you wrote needs `create_sid()` and `validateId()`, and PHP warns as soon as the class is loaded: `use SessionHandlerDefaults;` gives them, and the class declares `\SessionIdInterface` and `\SessionUpdateTimestampHandlerInterface`;
+   - `trim()`, `ltrim()` and `rtrim()` also remove a form feed;
+   - several functions of PHP throw a `ValueError` for a NUL byte or a value out of range, where they gave `false` or cut the value.
+
+PHP's safer defaults for its own sessions (`session.use_strict_mode`, `session.cookie_httponly`, `session.cookie_samesite`) change nothing for `Pulsar\Security\Session`, which reads `config/security.php`. They do for code that calls `session_start()`.
+
 ## Breaking changes summary
 
 ### API stability attributes

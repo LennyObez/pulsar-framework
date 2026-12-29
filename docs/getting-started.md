@@ -6,7 +6,7 @@ This guide walks you through installing Pulsar, creating a project, and building
 
 You need two things installed on your system:
 
-- **PHP 8.5.1 or later**. `composer.json` requires `>=8.5.1`, so 8.5.0 will not
+- **PHP 8.6.1 or later**. `composer.json` requires `>=8.6.1`, so PHP 8.5 will not
   install. Run `php -v` to check.
 - **Composer 2.2 or later**. `composer.json` declares no explicit minimum; 2.2 is
   where `config.allow-plugins` arrived, which this repository's own tooling uses.
@@ -17,14 +17,14 @@ to install without every one of them. `composer.json` is the authority, and this
 is what it requires today:
 
 ```
-ctype  curl  dom  exif  fileinfo  gd  libxml  mbstring
-openssl  pdo  simplexml  sodium  zip  zlib
+ctype  curl  dom  exif  fileinfo  filter  gd  libxml  mbstring
+openssl  pdo  session  simplexml  sodium  tokenizer  zip  zlib
 ```
 
 Check yours in one line:
 
 ```bash
-php -r 'foreach (["ctype","curl","dom","exif","fileinfo","gd","libxml","mbstring","openssl","pdo","simplexml","sodium","zip","zlib"] as $e) { if (!extension_loaded($e)) { echo "missing: $e\n"; } }'
+php -r 'foreach (["ctype","curl","dom","exif","fileinfo","filter","gd","libxml","mbstring","openssl","pdo","session","simplexml","sodium","tokenizer","zip","zlib"] as $e) { if (!extension_loaded($e)) { echo "missing: $e\n"; } }'
 ```
 
 The [installation guide](install.md#system-requirements) says what each one is

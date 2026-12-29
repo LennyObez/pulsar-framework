@@ -33,7 +33,7 @@ use function version_compare;
  */
 final class DoctorCommand extends Command
 {
-    private const string REQUIRED_PHP = '8.5.0';
+    private const string REQUIRED_PHP = Version::REQUIRED_PHP;
     private const int MIN_MASTER_KEY_LENGTH = 32;
 
     /** @var list<string> Extensions that must be present for Pulsar to function */

@@ -6,6 +6,7 @@ namespace Pulsar\Console\Command\Dev;
 
 use NoDiscard;
 use Pulsar\Api\Api;
+use Pulsar\Core\Version;
 use Pulsar\Support\Coerce;
 
 use function in_array;
@@ -36,7 +37,7 @@ final readonly class DevConfig
      * @param string $projectName Docker Compose project name
      */
     public function __construct(
-        public string $phpVersion = '8.5',
+        public string $phpVersion = Version::PHP_LINE,
         public string $database = 'pgsql',
         public bool $redis = true,
         public bool $mailpit = true,
@@ -74,7 +75,7 @@ final readonly class DevConfig
     public static function fromArray(array $data): self
     {
         return new self(
-            phpVersion: $data['php_version'] ?? '8.5',
+            phpVersion: $data['php_version'] ?? Version::PHP_LINE,
             database: self::validDatabase($data['database'] ?? null),
             redis: $data['redis'] ?? true,
             mailpit: $data['mailpit'] ?? true,

@@ -16,11 +16,12 @@ final class DockerfileGeneratorTest extends TestCase
     #[Test]
     public function generateContainsBaseImage(): void
     {
-        $config = new DevConfig(phpVersion: '8.5');
+        $config = new DevConfig(phpVersion: '8.7');
         $generator = new DockerfileGenerator($config);
         $output = $generator->generate();
 
-        self::assertStringContainsString('FROM php:8.5-cli-alpine', $output);
+        self::assertStringContainsString('FROM php:8.7-cli-alpine', $output);
+        self::assertStringContainsString("ARG PHP_VERSION=8.7\n", $output);
     }
 
     #[Test]

@@ -127,7 +127,7 @@ final class MakeExtensionCommand extends Command
             'description' => 'A Pulsar Framework extension',
             'type' => 'pulsar-extension',
             'require' => [
-                'php' => '^8.5',
+                'php' => '^' . Version::PHP_LINE,
             ],
             'autoload' => [
                 'psr-4' => [

@@ -4,7 +4,7 @@ This guide covers deploying a Pulsar application with FrankenPHP in worker mode.
 
 ## Prerequisites
 
-- PHP 8.5+
+- PHP 8.6+
 - FrankenPHP binary (includes Caddy and embedded PHP)
 - Pulsar application with `config/runtime.php` set to `driver => 'frankenphp'` or `'auto'`
 

@@ -7,7 +7,7 @@
 
 ## Mission and scope
 
-Pulsar 1.0.0 is the first stable release of a PHP 8.5+ HMVC framework for
+Pulsar 1.0.0 is the first stable release of a PHP 8.6+ HMVC framework for
 regulated, mission-critical domains. The contract for tagging GA is that
 every claim made on `README.md`, `docs/`, and the project website is
 backed by:
@@ -77,9 +77,9 @@ is why no status on this page, or any page, is allowed to stand in for that run.
 ## Quality gates at GA
 
 - `composer qa` includes: `qa:parity`, `version:check`, `autoload:check`,
-  `cs:check`, `phpstan`, `psalm`, `boundary:check`, `class-shape`,
-  `security:malicious`, `test`, `compliance:check`, `security:lint` (Semgrep,
-  gating at WARNING against `tools/security/semgrep-baseline.json`).
+  `classes:load`, `files:compile`, `cs:check`, `phpstan`, `psalm`, `boundary:check`,
+  `class-shape`, `security:malicious`, `test`, `compliance:check`, `security:lint`
+  (Semgrep, gating at WARNING against `tools/security/semgrep-baseline.json`).
 - `qa:parity` is what keeps that list honest: it fails the build when
   `.github/workflows/ci.yml` does not run every entry of `qa`. CI may enforce
   more, never less.

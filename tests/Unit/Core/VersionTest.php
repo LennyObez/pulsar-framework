@@ -15,7 +15,9 @@ use function bin2hex;
 use function dirname;
 use function file_get_contents;
 use function file_put_contents;
+use function glob;
 use function implode;
+use function is_string;
 use function json_decode;
 use function mkdir;
 use function random_bytes;
@@ -77,6 +79,42 @@ final class VersionTest extends TestCase
 
         self::assertIsArray($manifest);
         self::assertArrayNotHasKey('version', $manifest, 'the release is the git tag, verified against Version.php');
+    }
+
+    /**
+     * The checks run on a release of the line, and Composer refuses anything older.
+     */
+    #[Test]
+    public function thePhpVersionIsTheOneOfTheManifestAndOfTheChecks(): void
+    {
+        $root = dirname(__DIR__, 3);
+
+        self::assertStringStartsWith(Version::PHP_LINE . '.', Version::REQUIRED_PHP);
+        self::assertSame('>=' . Version::REQUIRED_PHP, self::phpRequiredBy($root . '/composer.json'));
+        self::assertStringStartsWith(Version::PHP_LINE . '.', (string) file_get_contents($root . '/.php-version'));
+    }
+
+    #[Test]
+    public function everyBundledExtensionAsksForTheSamePhp(): void
+    {
+        $extensions = dirname(__DIR__, 3) . '/extensions';
+        $manifests = [...(glob($extensions . '/*/composer.json') ?: []), ...(glob($extensions . '/*/*/composer.json') ?: [])];
+        self::assertNotSame([], $manifests);
+
+        foreach ($manifests as $manifest) {
+            self::assertSame('^' . Version::PHP_LINE, self::phpRequiredBy($manifest), $manifest);
+        }
+    }
+
+    private static function phpRequiredBy(string $manifest): ?string
+    {
+        $declared = json_decode((string) file_get_contents($manifest), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($declared);
+        $required = $declared['require'] ?? [];
+        self::assertIsArray($required);
+        $php = $required['php'] ?? null;
+
+        return is_string($php) ? $php : null;
     }
 
     /**

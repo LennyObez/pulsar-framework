@@ -594,7 +594,7 @@ Before this existed, CI computed the digest, printed it into the job summary, an
 Benchmark times vary between environments. The budgets are calibrated for:
 
 - Standard CI runners (shared CPU, no dedicated hardware)
-- PHP 8.5 with OPcache enabled
+- PHP 8.6 with OPcache enabled
 - No Xdebug or other profiling extensions loaded
 
 Local development machines with faster CPUs will typically run under budget. If your local results diverge significantly from CI, check for:

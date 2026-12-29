@@ -1,4 +1,4 @@
-# Full-extension PHP 8.5 image to run the COMPLETE PHPUnit suite with ZERO skips.
+# Full-extension PHP 8.6 image to run the COMPLETE PHPUnit suite with ZERO skips.
 #
 # It provisions every PHP extension and service the suite's environment-gated
 # tests require (redis, memcached, apcu, imagick, msgpack, gnupg, shmop, intl,
@@ -9,7 +9,7 @@
 #   docker build -f tools/docker/fulltest.Dockerfile -t pulsar-fulltest .
 # Run:
 #   docker run --rm pulsar-fulltest
-FROM php:8.5-cli
+FROM php:8.6-cli
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git unzip ca-certificates \
@@ -25,12 +25,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Bundled extensions (gd built with JPEG/FreeType/WebP so the WebP tests run).
-# posix and opcache are already provided by the base php:8.5-cli image.
+# posix and opcache are already provided by the base php:8.6-cli image.
 RUN docker-php-ext-configure gd --with-jpeg --with-freetype --with-webp \
     && docker-php-ext-install \
         intl sodium gd zip exif pdo_mysql pdo_pgsql pdo_sqlite shmop sockets pcntl
 
-# PECL extensions compiled against PHP 8.5.
+# PECL extensions compiled against PHP 8.6.
 RUN pecl install redis apcu msgpack imagick memcached gnupg amqp \
     && docker-php-ext-enable redis apcu msgpack imagick memcached gnupg amqp
 

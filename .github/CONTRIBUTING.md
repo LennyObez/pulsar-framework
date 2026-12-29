@@ -18,7 +18,7 @@ security, performance, maintainability, and documentation quality.
 
 ### Prerequisites
 
-- PHP 8.5+
+- PHP 8.6+
 - Composer (latest stable)
 - Node.js (LTS recommended) + pnpm (via Corepack)
 - Git

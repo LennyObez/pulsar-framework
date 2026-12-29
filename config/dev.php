@@ -2,14 +2,16 @@
 
 declare(strict_types=1);
 
+use Pulsar\Core\Version;
+
 /**
  * Docker development environment configuration.
  *
  * @see \Pulsar\Console\Command\Dev\DevConfig
  */
 return [
-    // PHP version for the Docker container
-    'php_version' => '8.5',
+    // PHP version for the Docker container: the line that the framework is written for
+    'php_version' => Version::PHP_LINE,
 
     // Database driver: 'pgsql', 'mysql', or 'sqlite'
     'database' => 'pgsql',

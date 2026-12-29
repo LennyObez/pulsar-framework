@@ -4,7 +4,8 @@
   "type": "pulsar-extension",
   "license": "MIT",
   "require": {
-    "php": ">=8.5"
+    "php": "^8.6",
+    "ext-mbstring": "*"
   },
   "autoload": {
     "psr-4": {
