@@ -4,7 +4,7 @@
   "type": "pulsar-extension",
   "license": "Apache-2.0",
   "require": {
-    "php": "^8.5"
+    "php": "^8.6"
   },
   "autoload": {
     "psr-4": {

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Pulsar targets PHP 8.5+ and deliberately uses modern PHP features where they provide clear benefits:
+Pulsar targets PHP 8.6+ and deliberately uses modern PHP features where they provide clear benefits:
 
 - Reduced runtime overhead
 - Improved type safety
@@ -75,6 +75,15 @@ This matrix maps features to their actual usage in the codebase, ensuring covera
 | Clone with (`clone($obj, [...])`)    | Yes       | `src/Http/Response.php` (6 `with*()` methods), `src/Http/Request.php` (`withAttribute()`, `withoutAttribute()`), `src/Auth/Identity/Identity.php` (`withTwoFactorStatus()`)                                                  | Concise immutable modifications on readonly classes - replaces verbose `new self(all-params...)` pattern                                  |
 | `#[NoDiscard]` attribute             | Yes       | 148 files - exception static factories, config `fromArray()` factories, `with*()` immutable modifiers, `Container::get()`, `Validator::validate()`/`validateOrFail()`, `Response` static factories, enum/DTO factory methods | Compiler-assisted prevention of silently discarded return values                                                                          |
 | Array unpacking in const expressions | Won't use | -                                                                                                                                                                                                                            | Array constants are simple literals with no need for compile-time composition.                                                            |
+
+### PHP 8.6 features
+
+| Feature                         | Used      | Location(s)                                             | Rationale                                                                                                              |
+| ------------------------------- | --------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Error position in JSON messages | Yes       | every `JsonException` the framework reports             | Says where a document is wrong, with no code of the framework                                                          |
+| Default value of `readonly`     | Allowed   | `tools/ci/assert-substitutability-and-immutability.php` | The class-shape gate proposes `readonly` for a property that only its default value fills                              |
+| `Time\Duration`                 | Deferred  | -                                                       | Durations are integers whose name says the unit, on the `#[Api]` surface: another type is a change for a major release |
+| Partial function application    | Won't use | -                                                       | Callbacks are arrow functions and first-class callables, which already say what they bind                              |
 
 ## Guidelines
 

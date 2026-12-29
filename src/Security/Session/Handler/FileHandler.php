@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Pulsar\Security\Session\Handler;
 
+use InvalidArgumentException;
 use Override;
 use Pulsar\Api\Internal;
 use Pulsar\Security\Exception\SecurityException;
+use SessionIdInterface;
+use SessionUpdateTimestampHandlerInterface;
 
 use function file_get_contents;
 use function file_put_contents;
@@ -14,6 +17,7 @@ use function glob;
 use function is_dir;
 use function is_file;
 use function mkdir;
+use function preg_match;
 use function rename;
 use function sprintf;
 use function tempnam;
@@ -28,17 +32,34 @@ use const LOCK_EX;
  * Stores session data as files in a configurable directory with atomic writes.
  */
 #[Internal]
-final class FileHandler implements SessionHandlerInterface
+final class FileHandler implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface
 {
+    use SessionHandlerDefaults;
+
     private string $savePath = '';
+
+    /**
+     * @param string $configuredPath Absolute session directory from
+     *        SessionConfig::$savePath (already resolved by the wiring). Empty
+     *        means "not configured": the built-in `var/sessions` default is used.
+     */
+    public function __construct(private readonly string $configuredPath = '') {}
 
     #[Override]
     public function open(string $path, string $name): bool
     {
-        $this->savePath = $path;
+        // Precedence: the path PHP hands us (session.save_path) wins; then the
+        // configured SessionConfig::$savePath; then the built-in default under
+        // the single writable root. All three resolve to an absolute path so the
+        // location is stable regardless of the process CWD.
+        $this->savePath = match (true) {
+            $path !== '' => $path,
+            $this->configuredPath !== '' => $this->configuredPath,
+            default => var_path('sessions'),
+        };
 
         if (!is_dir($this->savePath)) {
-            mkdir($this->savePath, 0o700, true);
+            @mkdir($this->savePath, 0o700, true);
         }
 
         return is_dir($this->savePath);
@@ -62,6 +83,12 @@ final class FileHandler implements SessionHandlerInterface
         $data = file_get_contents($file);
 
         return $data !== false ? $data : '';
+    }
+
+    #[Override]
+    public function validateId(string $id): bool
+    {
+        return self::isIdentifier($id) && is_file($this->sessionFile($id));
     }
 
     #[Override]
@@ -108,8 +135,10 @@ final class FileHandler implements SessionHandlerInterface
         $deleted = 0;
 
         foreach ($files as $file) {
-            if (is_file($file) && filemtime($file) < $threshold) {
-                if (unlink($file)) {
+            $mtime = @filemtime($file);
+
+            if ($mtime !== false && $mtime < $threshold) {
+                if (@unlink($file)) {
                     $deleted++;
                 }
             }
@@ -154,8 +183,17 @@ final class FileHandler implements SessionHandlerInterface
         throw SecurityException::sessionHandlerNotSupported('concurrency control', 'file');
     }
 
+    private static function isIdentifier(string $id): bool
+    {
+        return preg_match('/^[0-9a-f]+$/D', $id) === 1;
+    }
+
     private function sessionFile(string $id): string
     {
+        if (!self::isIdentifier($id)) {
+            throw new InvalidArgumentException('Invalid session ID format');
+        }
+
         return sprintf('%s/sess_%s', $this->savePath, $id);
     }
 }

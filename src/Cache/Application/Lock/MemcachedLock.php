@@ -22,7 +22,7 @@ use function usleep;
  *
  * Provides best-effort mutual exclusion using Memcached's add() for atomic
  * acquisition. Release and refresh operations are not fully atomic due to
- * Memcached protocol limitations — a narrow TOCTOU window exists between
+ * Memcached protocol limitations: a narrow TOCTOU window exists between
  * the token read and the subsequent delete/touch. For strong fencing
  * guarantees, prefer RedisLock which uses Lua scripts for atomic operations.
  */
@@ -79,7 +79,7 @@ final readonly class MemcachedLock implements LockInterface
 
     public function refresh(LockHandle $handle, int $ttlSeconds = 30): bool
     {
-        /** @var array{value: string, cas: float}|false $extended */
+        /** @var array{value?: mixed, cas: float}|false $extended */
         $extended = $this->memcached->get($handle->resource, null, Memcached::GET_EXTENDED);
 
         if (!is_array($extended) || !is_string($extended['value'] ?? null)) {

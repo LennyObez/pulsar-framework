@@ -1,5 +1,25 @@
+###############################################################################
+# PHPStan baseline — documented floor entries.
+#
+# The baseline ratchets toward zero, under the ceiling in
+# analysis-baseline-ceiling.json. Every entry that remains is Category A below.
+#
+# Category A — PHPStan can statically prove the test assertion is tautological
+#              because the production code's return type is narrowed to a
+#              literal (e.g. AnonymousIdentity::isAuthenticated() is typed
+#              `false`, AnonymousIdentity::hasRole() is typed `false`,
+#              authenticated Identity::isAuthenticated() is typed `true`).
+#              The tests still defend against future regressions: if someone
+#              widens the return type to a real bool, the assertion becomes
+#              meaningful again. Removing the test would lose that guard.
+#              Annotating each call site with `@phpstan-ignore` moves the
+#              suppression closer to the code but does not reduce the total
+#              suppression count, so the baseline entry is preferred for
+#              auditability (one place to enumerate the contract tests).
+###############################################################################
 parameters:
 	ignoreErrors:
+		# === Category A: tautological test assertions (intentional contract tests) ===
 		-
 			message: '#^Call to static method PHPUnit\\Framework\\Assert\:\:assertTrue\(\) with true will always evaluate to true\.$#'
 			identifier: staticMethod.alreadyNarrowedType
@@ -19,27 +39,7 @@ parameters:
 			path: ../../tests/Unit/Auth/Identity/AnonymousIdentityTest.php
 
 		-
-			message: '#^Call to static method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with true and true will always evaluate to true\.$#'
-			identifier: staticMethod.alreadyNarrowedType
-			count: 1
-			path: ../../tests/Unit/Auth/Identity/IdentityTest.php
-
-		-
 			message: '#^Call to static method PHPUnit\\Framework\\Assert\:\:assertTrue\(\) with true will always evaluate to true\.$#'
 			identifier: staticMethod.alreadyNarrowedType
 			count: 1
 			path: ../../tests/Unit/Auth/Identity/IdentityTest.php
-
-		# PsySH is a suggested (optional) dependency — class_exists() guards all usage
-		-
-			message: '#^PHPDoc tag @var for variable \$(configClass|shellClass) contains unknown class Psy\\(Configuration|Shell)\.$#'
-			identifier: class.notFound
-			count: 2
-			path: ../../src/Console/Repl/ShellCommand.php
-
-		-
-			message: '#^Call to method (setScopeVariables|addInput|run)\(\) on an unknown class Psy\\Shell\.$#'
-			identifier: class.notFound
-			count: 3
-			path: ../../src/Console/Repl/ShellCommand.php
-

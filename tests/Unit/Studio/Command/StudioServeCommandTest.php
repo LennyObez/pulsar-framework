@@ -16,9 +16,10 @@ use Pulsar\Extension\Studio\Config\StudioConfig;
 use Pulsar\Extension\Studio\Config\StudioRetentionConfig;
 use Pulsar\Extension\Studio\Config\StudioServerConfig;
 
+use function bin2hex;
 use function mkdir;
+use function random_bytes;
 use function sys_get_temp_dir;
-use function uniqid;
 
 #[CoversClass(StudioServeCommand::class)]
 final class StudioServeCommandTest extends TestCase
@@ -27,7 +28,7 @@ final class StudioServeCommandTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pulsar_studio_test_' . uniqid();
+        $this->tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pulsar_studio_test_' . bin2hex(random_bytes(8));
         mkdir($this->tmpDir, 0o777, true);
     }
 

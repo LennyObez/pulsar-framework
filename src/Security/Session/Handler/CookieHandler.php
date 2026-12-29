@@ -9,6 +9,8 @@ use Pulsar\Api\Internal;
 use Pulsar\Config\SessionConfig;
 use Pulsar\Security\Exception\SecurityException;
 use Pulsar\Security\Session\SessionEncryption;
+use SessionIdInterface;
+use SessionUpdateTimestampHandlerInterface;
 
 use function json_decode;
 use function json_encode;
@@ -22,7 +24,7 @@ use function time;
  * confidentiality + integrity + bounded lifetime. Replay prevention is
  * best-effort unless paired with server-side nonce tracking.
  *
- * Limitations (cannot be worked around — inherent to stateless design):
+ * Limitations (cannot be worked around; inherent to stateless design):
  * - No server-side state: cannot revoke individual sessions
  * - No session listing: cannot enumerate active sessions
  * - No concurrency control: cannot limit concurrent sessions per user
@@ -31,8 +33,10 @@ use function time;
  * Not recommended for regulated workloads. Use Redis or Database handler instead.
  */
 #[Internal]
-final class CookieHandler implements SessionHandlerInterface
+final class CookieHandler implements CookieSessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface
 {
+    use SessionHandlerDefaults;
+
     private const int HARD_SIZE_CAP = 4096;
 
     /** @var array<string, string> Session data indexed by session ID */
@@ -182,7 +186,7 @@ final class CookieHandler implements SessionHandlerInterface
 
             $this->readBuffer[$sessionId] = $envelope['data'];
         } catch (SecurityException) {
-            // Invalid or tampered cookie — silently ignore (treat as new session)
+            // Invalid or tampered cookie: silently ignore (treat as new session)
         }
     }
 

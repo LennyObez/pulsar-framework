@@ -4,7 +4,7 @@ This guide covers deploying a Pulsar application with RoadRunner. RoadRunner is 
 
 ## Prerequisites
 
-- PHP 8.5+
+- PHP 8.6+
 - RoadRunner binary (`rr`)
 - `spiral/roadrunner-http` Composer package
 - Pulsar application with `config/runtime.php` set to `driver => 'roadrunner'` or `'auto'`
@@ -39,8 +39,13 @@ http:
     - gzip
     - headers
   headers:
+    # Do NOT advertise the framework or its version. An identifying header such
+    # as `X-Powered-By: Pulsar` or a versioned `Server` value is a fingerprinting
+    # leak (OWASP ASVS V14.4.1) that only helps an attacker match known CVEs.
+    # Pulsar strips `X-Powered-By` at emit time; strip the proxy `Server` header
+    # here too.
     response:
-      X-Powered-By: 'Pulsar'
+      Server: ''
   pool:
     num_workers: 8
     max_jobs: 10000
@@ -101,7 +106,7 @@ Both Pulsar and RoadRunner enforce recycling limits. The first threshold reached
 ### Dockerfile
 
 ```dockerfile
-FROM php:8.5-cli
+FROM php:8.6-cli
 
 # Install PHP extensions
 RUN docker-php-ext-install pdo_pgsql intl opcache

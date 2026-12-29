@@ -9,6 +9,8 @@ use Pulsar\Api\Internal;
 use Pulsar\Security\Exception\SecurityException;
 use Redis;
 use RedisException;
+use SessionIdInterface;
+use SessionUpdateTimestampHandlerInterface;
 
 use function json_decode;
 use function json_encode;
@@ -24,12 +26,14 @@ use function time;
  * - Horizontal scaling
  *
  * Data model:
- * - Session data: `{prefix}session:{id}` — stores JSON with data + metadata
- * - User sessions: `{prefix}user:{userId}` — Redis Set of active session IDs
+ * - Session data: `{prefix}session:{id}`: stores JSON with data + metadata
+ * - User sessions: `{prefix}user:{userId}`: Redis Set of active session IDs
  */
 #[Internal]
-final class RedisHandler implements SessionHandlerInterface
+final class RedisHandler implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface
 {
+    use SessionHandlerDefaults;
+
     private const string LUA_CONCURRENCY_CHECK = <<<'LUA'
         local count = redis.call('SCARD', KEYS[1])
         if count >= tonumber(ARGV[1]) then
@@ -85,6 +89,16 @@ final class RedisHandler implements SessionHandlerInterface
             return $decoded['data'] ?? '';
         } catch (RedisException) {
             return '';
+        }
+    }
+
+    #[Override]
+    public function validateId(string $id): bool
+    {
+        try {
+            return $this->redis->get($this->sessionKey($id)) !== false;
+        } catch (RedisException) {
+            return false;
         }
     }
 
@@ -157,7 +171,7 @@ final class RedisHandler implements SessionHandlerInterface
     #[Override]
     public function gc(int $max_lifetime): int
     {
-        // Redis handles expiry via TTL — no manual GC needed.
+        // Redis handles expiry via TTL: no manual GC needed.
         // Clean up stale entries in user session sets.
         return 0;
     }

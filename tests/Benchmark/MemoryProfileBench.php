@@ -13,12 +13,8 @@ use PhpBench\Attributes\Warmup;
 use Pulsar\Tests\Benchmark\Support\MemoryProfileRunner;
 
 /**
- * Memory peak and allocation benchmarks.
- *
- * Memory peak budgets run in fresh PHP processes (one scenario per isolated
- * process) to ensure accurate memory_get_peak_usage(true) measurements.
- *
- * Allocation counts are advisory — logged but not gating.
+ * Memory peak budgets: each scenario runs in its own process and reports its peak above the loaded
+ * autoloader, in exact bytes. Allocation counts are advisory — logged but not gating.
  */
 #[BeforeMethods('setUp')]
 #[Revs(1)]

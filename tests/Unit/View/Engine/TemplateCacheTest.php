@@ -11,12 +11,13 @@ use Pulsar\View\Engine\CompiledTemplate;
 use Pulsar\View\Engine\TemplateCache;
 use Pulsar\View\ViewException;
 
+use function bin2hex;
 use function file_get_contents;
 use function is_dir;
 use function mkdir;
+use function random_bytes;
 use function strlen;
 use function sys_get_temp_dir;
-use function uniqid;
 
 use const DIRECTORY_SEPARATOR;
 
@@ -29,7 +30,7 @@ final class TemplateCacheTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->cachePath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pulsar_view_test_' . uniqid();
+        $this->cachePath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pulsar_view_test_' . bin2hex(random_bytes(8));
         mkdir($this->cachePath, 0o755, true);
         $this->cache = new TemplateCache($this->cachePath);
     }

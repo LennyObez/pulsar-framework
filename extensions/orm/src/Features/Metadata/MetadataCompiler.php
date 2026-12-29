@@ -102,7 +102,7 @@ final readonly class MetadataCompiler
         $encryptedColumns = [];
 
         foreach ($reflection->getProperties() as $property) {
-            $columnMeta = $this->compileColumn($property, $entityClass);
+            $columnMeta = $this->compileColumn($property);
             if ($columnMeta !== null) {
                 $columns[$property->getName()] = $columnMeta;
 
@@ -151,10 +151,7 @@ final readonly class MetadataCompiler
         );
     }
 
-    /**
-     * @param class-string $entityClass
-     */
-    private function compileColumn(ReflectionProperty $property, string $entityClass): ?ColumnMetadata
+    private function compileColumn(ReflectionProperty $property): ?ColumnMetadata
     {
         $columnAttrs = $property->getAttributes(Column::class, ReflectionAttribute::IS_INSTANCEOF);
         $idAttrs = $property->getAttributes(Id::class, ReflectionAttribute::IS_INSTANCEOF);
@@ -176,8 +173,6 @@ final readonly class MetadataCompiler
         $isVersion = $versionAttrs !== [];
 
         // Column config (optional if only #[Id] is present)
-        $type = ColumnType::String;
-        $columnName = strtolower($property->getName());
         $nullable = false;
         $insertable = true;
         $updatable = true;
@@ -190,7 +185,7 @@ final readonly class MetadataCompiler
             $nullable = $column->nullable;
             $insertable = $column->insertable;
             $updatable = $column->updatable;
-        } elseif ($isPrimaryKey) {
+        } else {
             $type = ColumnType::Integer;
             $columnName = 'id';
         }
@@ -261,6 +256,11 @@ final readonly class MetadataCompiler
             pivotTable: $relation->pivotTable,
             pivotForeignKey: $relation->pivotForeignKey,
             pivotRelatedKey: $relation->pivotRelatedKey,
+            morphTypeColumn: $relation->morphTypeColumn,
+            morphIdColumn: $relation->morphIdColumn,
+            throughEntity: $relation->throughEntity,
+            throughForeignKey: $relation->throughForeignKey,
+            throughLocalKey: $relation->throughLocalKey,
         );
     }
 

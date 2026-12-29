@@ -3,14 +3,17 @@
 declare(strict_types=1);
 
 use Pulsar\Database\ConnectionInterface;
-use Pulsar\Database\Driver;
 use Pulsar\Database\Migration\MigrationInterface;
+use Pulsar\Database\Schema\IndexColumn;
+use Pulsar\Database\Schema\IndexOperations;
+use Pulsar\Database\Schema\SchemaCapabilities;
 use Pulsar\Extension\Cms\Migration\CmsDdl;
 
 return new class implements MigrationInterface {
     public function up(ConnectionInterface $connection): void
     {
         $driver = $connection->driver();
+        $indexes = new IndexOperations($connection);
 
         $connection->execute(CmsDdl::adapt(<<<'SQL'
             CREATE TABLE IF NOT EXISTS cms_menus (
@@ -22,19 +25,12 @@ return new class implements MigrationInterface {
             )
             SQL, $driver));
 
-        // Expression index with COALESCE: PostgreSQL + SQLite support it;
-        // MySQL fallback uses a standard composite index
-        if ($driver === Driver::MySQL) {
-            $connection->execute(<<<'SQL'
-                CREATE UNIQUE INDEX uq_menu_location_tenant
-                    ON cms_menus (tenant_id, location)
-                SQL);
-        } else {
-            $connection->execute(<<<'SQL'
-                CREATE UNIQUE INDEX IF NOT EXISTS uq_menu_location_tenant
-                    ON cms_menus (COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000'), location)
-                SQL);
-        }
+        $indexes->ensure(
+            'cms_menus',
+            'uq_menu_location_tenant',
+            [IndexColumn::nullAs('tenant_id', '00000000-0000-0000-0000-000000000000'), 'location'],
+            unique: true,
+        );
 
         $connection->execute(<<<'SQL'
             CREATE TABLE IF NOT EXISTS cms_menu_translations (
@@ -46,7 +42,12 @@ return new class implements MigrationInterface {
             )
             SQL);
 
-        $connection->execute(<<<'SQL'
+        $oneLinkAtMost = new SchemaCapabilities($driver)->supportsCheckOnForeignKey()
+            ? 'CONSTRAINT chk_menu_item_link_type CHECK (content_id IS NULL OR url IS NULL)'
+            : 'has_two_links BOOLEAN GENERATED ALWAYS AS (content_id IS NOT NULL AND url IS NOT NULL) VIRTUAL,
+                CONSTRAINT chk_menu_item_link_type CHECK (has_two_links = 0)';
+
+        $connection->execute(<<<SQL
             CREATE TABLE IF NOT EXISTS cms_menu_items (
                 id VARCHAR(36) NOT NULL,
                 menu_id VARCHAR(36) NOT NULL,
@@ -62,18 +63,15 @@ return new class implements MigrationInterface {
                 CONSTRAINT fk_menu_item_menu FOREIGN KEY (menu_id) REFERENCES cms_menus (id) ON DELETE CASCADE,
                 CONSTRAINT fk_menu_item_parent FOREIGN KEY (parent_id) REFERENCES cms_menu_items (id) ON DELETE SET NULL,
                 CONSTRAINT fk_menu_item_content FOREIGN KEY (content_id) REFERENCES cms_contents (id) ON DELETE SET NULL,
-                CONSTRAINT chk_menu_item_link_type CHECK (
-                    (content_id IS NOT NULL AND url IS NULL)
-                    OR (content_id IS NULL AND url IS NOT NULL)
-                    OR (content_id IS NULL AND url IS NULL)
-                )
+                $oneLinkAtMost
             )
             SQL);
 
-        $connection->execute(<<<'SQL'
-            CREATE INDEX IF NOT EXISTS idx_menu_item_menu_sort
-                ON cms_menu_items (menu_id, parent_id, sort_order)
-            SQL);
+        $indexes->ensure(
+            'cms_menu_items',
+            'idx_menu_item_menu_sort',
+            ['menu_id', 'parent_id', 'sort_order'],
+        );
 
         $connection->execute(<<<'SQL'
             CREATE TABLE IF NOT EXISTS cms_menu_item_translations (

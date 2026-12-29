@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 use Pulsar\Database\ConnectionInterface;
 use Pulsar\Database\Migration\MigrationInterface;
+use Pulsar\Database\Schema\IndexColumn;
+use Pulsar\Database\Schema\IndexOperations;
 use Pulsar\Extension\Forum\Migration\ForumDdl;
 
 return new class implements MigrationInterface {
     public function up(ConnectionInterface $connection): void
     {
         $driver = $connection->driver();
+        $indexes = new IndexOperations($connection);
 
         $connection->execute(ForumDdl::adapt(<<<'SQL'
             CREATE TABLE IF NOT EXISTS forum_profiles (
@@ -32,15 +35,18 @@ return new class implements MigrationInterface {
             )
             SQL, $driver));
 
-        $connection->execute(<<<'SQL'
-            CREATE UNIQUE INDEX IF NOT EXISTS uq_profile_user_tenant
-                ON forum_profiles (user_id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000'))
-            SQL);
+        $indexes->ensure(
+            'forum_profiles',
+            'uq_profile_user_tenant',
+            ['user_id', IndexColumn::nullAs('tenant_id', '00000000-0000-0000-0000-000000000000')],
+            unique: true,
+        );
 
-        $connection->execute(<<<'SQL'
-            CREATE INDEX IF NOT EXISTS idx_profile_reputation
-                ON forum_profiles (reputation_score DESC)
-            SQL);
+        $indexes->ensure(
+            'forum_profiles',
+            'idx_profile_reputation',
+            [IndexColumn::desc('reputation_score')],
+        );
     }
 
     public function down(ConnectionInterface $connection): void

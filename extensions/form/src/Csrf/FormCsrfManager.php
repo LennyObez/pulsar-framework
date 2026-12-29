@@ -25,6 +25,7 @@ use function time;
  * Generates tokens bound to: session ID + form ID + intended action + TTL.
  * Each form instance gets its own token, preventing token reuse across
  * different forms or actions.
+ * @api
  */
 #[Api(since: '1.0.0')]
 final class FormCsrfManager
@@ -78,7 +79,7 @@ final class FormCsrfManager
             throw CsrfException::tokenInvalid();
         }
 
-        /** @var array{secret: string, action: string, timestamp: int} $stored */
+        /** @var array{secret: string, action?: mixed, timestamp?: mixed} $stored */
         $storedAction = is_string($stored['action'] ?? null) ? $stored['action'] : '';
         $storedTimestamp = is_int($stored['timestamp'] ?? null) ? $stored['timestamp'] : 0;
 

@@ -16,15 +16,16 @@ use function sprintf;
 
 /**
  * Value must be divisible by the given divisor. Skips null values.
+ * @api
  */
 #[Api(since: '1.0.0')]
-readonly class Divisible implements RuleInterface
+final readonly class Divisible implements RuleInterface
 {
     public function __construct(
         private int|float $divisor,
         private string $message = '',
     ) {
-        if ($this->divisor == 0) {
+        if ((float) $this->divisor === 0.0) {
             throw new InvalidArgumentException('Divisor must not be zero.');
         }
     }
@@ -36,7 +37,7 @@ readonly class Divisible implements RuleInterface
             return null;
         }
 
-        if (is_numeric($value) && fmod((float) $value, (float) $this->divisor) == 0.0) {
+        if (is_numeric($value) && fmod((float) $value, (float) $this->divisor) === 0.0) {
             return null;
         }
 
