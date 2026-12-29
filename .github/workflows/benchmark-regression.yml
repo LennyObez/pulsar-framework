@@ -39,20 +39,16 @@ jobs:
           extensions: pdo_sqlite
           coverage: none
 
+      # A key of its own: the other jobs share a vendor/ that has the development tools.
       - name: Cache Composer dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          # The isolated analyser tree (vendor-bin/, bamarni/composer-bin-plugin) is
-          # cached alongside the root one, and its lock is part of the key: without
-          # it a Psalm version change would silently reuse the old cache entry.
-          path: |
-            vendor
-            vendor-bin/*/vendor
-          key: composer-${{ hashFiles('composer.lock', 'vendor-bin/*/composer.lock') }}
-          restore-keys: composer-
+          path: vendor
+          key: composer-runtime-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-runtime-
 
-      # `composer install` runs after each checkout: the two sides can disagree
-      # about composer.lock, and each side is measured with its own dependencies.
+      # `composer install` runs after each checkout: each side is measured with its own dependencies, those that ship.
+      # The tools of the base may refuse the PHP that a pull request moves to; what ships runs on both.
       - name: Record the base commit as the baseline
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -63,11 +59,11 @@ jobs:
           HEAD_SHA="$(git rev-parse HEAD)"
           cp -R benchmarks/Comparative "$RUNNER_TEMP/comparative"
           git checkout --quiet --force --detach "$BASE_SHA"
-          composer install --no-interaction --no-progress
+          composer install --no-dev --no-interaction --no-progress
           php "$RUNNER_TEMP/comparative/RunBenchmarks.php" --autoload="$PWD/vendor/autoload.php" \
             --baseline="$RUNNER_TEMP/benchmark-baseline.json" --update-baseline
           git checkout --quiet --force --detach "$HEAD_SHA"
-          composer install --no-interaction --no-progress
+          composer install --no-dev --no-interaction --no-progress
 
       # The in-tree harness is the copy the baseline was recorded with. Exits
       # non-zero on a regression past the threshold, an unreadable or missing

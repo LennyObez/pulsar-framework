@@ -46,7 +46,7 @@ final class VisibilityClassifier
             return self::$cache[$fqcn];
         }
 
-        if (!class_exists($fqcn) && !interface_exists($fqcn) && !enum_exists($fqcn)) {
+        if (!class_exists($fqcn) && !interface_exists($fqcn) && !trait_exists($fqcn)) {
             // Cannot reflect — treat as implicit internal
             return self::$cache[$fqcn] = self::IMPLICIT_INTERNAL;
         }

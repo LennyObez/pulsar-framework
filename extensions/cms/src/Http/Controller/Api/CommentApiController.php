@@ -10,9 +10,10 @@ use Pulsar\Extension\Cms\Comments\Comment;
 use Pulsar\Extension\Cms\Comments\CommentRepositoryInterface;
 use Pulsar\Extension\Cms\Comments\ModerationStatus;
 use Pulsar\Http\Message\Response;
+use Pulsar\Support\ProtocolDigest;
 
 use function array_map;
-use function hash;
+use function bin2hex;
 use function max;
 use function min;
 
@@ -77,7 +78,7 @@ final readonly class CommentApiController
     private static function serialize(Comment $comment): array
     {
         $gravatarHash = $comment->guestEmail !== null
-            ? hash('sha256', strtolower(trim($comment->guestEmail)))
+            ? bin2hex(ProtocolDigest::sha256(strtolower(trim($comment->guestEmail))))
             : null;
 
         return [

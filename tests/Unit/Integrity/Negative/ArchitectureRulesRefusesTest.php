@@ -300,6 +300,35 @@ final class ArchitectureRulesRefusesTest extends FilesystemTestCase
     }
 
     /**
+     * The attribute of a trait says whether other modules may use it, as that of a class does.
+     */
+    #[Test]
+    public function itJudgesATraitByItsAttribute(): void
+    {
+        $this->plant($this->tempDirectory, 'src/Billing/Store.php', <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            namespace Pulsar\Billing;
+
+            use Pulsar\Event\Internal\ClassHierarchyResolveTrait;
+            use Pulsar\Security\Session\Handler\SessionHandlerDefaults;
+
+            final class Store
+            {
+                use ClassHierarchyResolveTrait;
+                use SessionHandlerDefaults;
+            }
+            PHP);
+
+        self::assertSame(
+            ['Pulsar\Event\Internal\ClassHierarchyResolveTrait' => ['src/Billing/Store.php']],
+            ModuleBoundaryScanner::crossModuleImports($this->scan()),
+        );
+    }
+
+    /**
      * A file without a namespace takes the module of the PSR-4 root that holds it.
      */
     #[Test]

@@ -109061,6 +109061,13 @@
                     ],
                     "return": "string",
                     "static": true
+                },
+                "sha256": {
+                    "params": [
+                        "string $data"
+                    ],
+                    "return": "string",
+                    "static": true
                 }
             },
             "constants": [],

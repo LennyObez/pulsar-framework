@@ -94,6 +94,9 @@ rules:
         # WebAuthn: RP ID hash and clientDataJSON hash mandated by W3C spec.
         - 'extensions/auth/src/WebAuthn/**'
 
+        # The digests that another party lays down, in their one place.
+        - 'src/Support/ProtocolDigest.php'
+
         # Build / cache fingerprints — non-security usage. SHA-256 is fine for
         # accidental-corruption detection on local artefacts.
         - 'src/Cache/**'

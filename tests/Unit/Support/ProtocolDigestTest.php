@@ -26,5 +26,9 @@ final class ProtocolDigestTest extends TestCase
             's3pPLMBiTxaQ9kYGzzhZRbK+xOo=',
             base64_encode(ProtocolDigest::sha1('dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11')),
         );
+        self::assertSame(
+            'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+            bin2hex(ProtocolDigest::sha256('abc')),
+        );
     }
 }

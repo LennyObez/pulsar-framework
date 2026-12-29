@@ -301,6 +301,14 @@ const REVIEWED = [
                 . 'a named argument cannot turn it into a map; no shell is involved.',
         ],
     ],
+    'tools/ci/assert-every-file-compiles.php' => [
+        'process-spawn' => [
+            'count' => 1,
+            'reason' => 'Runs `php -l`, with the PHP that runs the gate, on the files of the tree. '
+                . 'proc_open is given an ARRAY, so no shell is involved, and `-l` compiles a file '
+                . 'without running it.',
+        ],
+    ],
     'tools/bench/run.php' => [
         'shell-command' => [
             'count' => 3,
