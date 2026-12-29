@@ -12,11 +12,12 @@ use Pulsar\Console\Input\ArrayInput;
 use Pulsar\Console\Output\BufferedOutput;
 use Pulsar\Extension\Studio\Command\StudioDisableCommand;
 
+use function bin2hex;
 use function file_get_contents;
 use function file_put_contents;
 use function mkdir;
+use function random_bytes;
 use function sys_get_temp_dir;
-use function uniqid;
 
 #[CoversClass(StudioDisableCommand::class)]
 final class StudioDisableCommandTest extends TestCase
@@ -25,7 +26,7 @@ final class StudioDisableCommandTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pulsar_studio_test_' . uniqid();
+        $this->tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pulsar_studio_test_' . bin2hex(random_bytes(8));
         mkdir($this->tmpDir . '/config', 0o777, true);
     }
 

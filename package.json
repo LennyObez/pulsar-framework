@@ -2,35 +2,30 @@
   "name": "@pulsar/tooling",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@10.0.0",
+  "packageManager": "pnpm@12.30.1",
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
-    "eslint": "^9.39.5",
+    "@eslint/js": "^10.0.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
     "globals": "^17.15.1",
-    "prettier": "3.8.1",
-    "typescript": "^5.9.3",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
-    "vite": "^7.3.8",
-    "vitest": "^4.1.12"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ],
-    "overrides": {
-      "esbuild": "^0.28.1",
-      "minimatch": ">=9.0.6",
-      "rollup": "^4.59.0"
-    }
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   },
   "scripts": {
-    "lint": "eslint . --ignore-pattern '*.config.*' --no-error-on-unmatched-pattern",
+    "lint": "eslint . --ignore-pattern '*.config.*' --no-error-on-unmatched-pattern --quiet",
     "format:check": "prettier --check .",
     "format:fix": "prettier --write .",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p extensions/analytics/frontend/tsconfig.json && tsc --noEmit -p extensions/analytics/frontend/tracker/tsconfig.json && tsc --noEmit -p extensions/cms/frontend/tsconfig.json && tsc --noEmit -p extensions/admin/frontend/tsconfig.json && tsc --noEmit -p extensions/studio/frontend/tsconfig.json",
     "build:studio": "tsc -p extensions/studio/frontend/tsconfig.json",
     "build:admin": "tsc -p extensions/admin/frontend/tsconfig.json",
-    "build": "pnpm build:studio && pnpm build:admin"
+    "build:cms": "node extensions/cms/frontend/build.mjs --prod",
+    "build:cms:dev": "node extensions/cms/frontend/build.mjs",
+    "build:cms:watch": "node extensions/cms/frontend/build.mjs --watch",
+    "build": "pnpm build:studio && pnpm build:admin && pnpm build:cms"
   }
 }

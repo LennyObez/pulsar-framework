@@ -1,0 +1,84 @@
+name: Benchmark Regression
+
+# The merge base and the pull request are measured on the same runner, in the same job, by the
+# pull request's own benchmarks/Comparative: ops-per-second is a property of the machine, and the
+# base may predate the harness. A benchmark that the base cannot run is reported and reads as new.
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'extensions/**'
+      - 'benchmarks/**'
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+# Runs on pull_request, so it sees a fork's code.
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Performance Regression Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Both commits have to exist locally. A shallow clone leaves the base
+          # unreachable, `git checkout` fails, and the job would be red for a
+          # reason unrelated to performance.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version-file: .php-version
+          extensions: pdo_sqlite
+          coverage: none
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # The isolated analyser tree (vendor-bin/, bamarni/composer-bin-plugin) is
+          # cached alongside the root one, and its lock is part of the key: without
+          # it a Psalm version change would silently reuse the old cache entry.
+          path: |
+            vendor
+            vendor-bin/*/vendor
+          key: composer-${{ hashFiles('composer.lock', 'vendor-bin/*/composer.lock') }}
+          restore-keys: composer-
+
+      # `composer install` runs after each checkout: the two sides can disagree
+      # about composer.lock, and each side is measured with its own dependencies.
+      - name: Record the base commit as the baseline
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # The harness and the baseline live in RUNNER_TEMP, outside the tree the
+          # checkouts rewrite. HEAD is the merge commit the rest of CI tests.
+          HEAD_SHA="$(git rev-parse HEAD)"
+          cp -R benchmarks/Comparative "$RUNNER_TEMP/comparative"
+          git checkout --quiet --force --detach "$BASE_SHA"
+          composer install --no-interaction --no-progress
+          php "$RUNNER_TEMP/comparative/RunBenchmarks.php" --autoload="$PWD/vendor/autoload.php" \
+            --baseline="$RUNNER_TEMP/benchmark-baseline.json" --update-baseline
+          git checkout --quiet --force --detach "$HEAD_SHA"
+          composer install --no-interaction --no-progress
+
+      # The in-tree harness is the copy the baseline was recorded with. Exits
+      # non-zero on a regression past the threshold, an unreadable or missing
+      # baseline, a baseline matching nothing, or a benchmark this side cannot run.
+      - name: Compare this pull request against it
+        run: php benchmarks/Comparative/RunBenchmarks.php --baseline="$RUNNER_TEMP/benchmark-baseline.json" --threshold=5
+
+      - name: Upload benchmark baseline
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-baseline
+          path: ${{ runner.temp }}/benchmark-baseline.json
+          if-no-files-found: warn

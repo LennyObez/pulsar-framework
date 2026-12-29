@@ -36,6 +36,7 @@ use function urldecode;
  *
  * Uses a 5-step pipeline: DOM parsing, tree walk, attribute filtering,
  * URL sanitization, and serialization with defense-in-depth validation.
+ * @api
  */
 #[Api(since: '1.0.0')]
 final readonly class ForumBodyPolicy
@@ -48,6 +49,7 @@ final readonly class ForumBodyPolicy
     private const array ELEMENT_ATTRIBUTES = [
         'p' => [],
         'br' => [],
+        'h1' => ['id', 'class'],
         'h2' => [],
         'h3' => [],
         'h4' => [],
@@ -114,9 +116,7 @@ final readonly class ForumBodyPolicy
         $html = preg_replace('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $html) ?? $html;
 
         // Strip CDATA markers
-        $html = str_replace(['<![CDATA[', ']]>'], '', $html);
-
-        return $html;
+        return str_replace(['<![CDATA[', ']]>'], '', $html);
     }
 
     /**
@@ -136,7 +136,8 @@ final readonly class ForumBodyPolicy
             return null;
         }
 
-        // Remove the encoding declaration added above: libxml reads it as an instruction, and from 2.14 on as a comment
+        // The encoding declaration added above: libxml reads it as an instruction, and from 2.14 on as a comment.
+        /** @var mixed $child */
         foreach (iterator_to_array($dom->childNodes) as $child) {
             if ($child instanceof DOMProcessingInstruction || $child instanceof DOMComment) {
                 $dom->removeChild($child);
@@ -147,7 +148,7 @@ final readonly class ForumBodyPolicy
     }
 
     /**
-     * Walk DOM tree depth-first, bottom-up — remove disallowed elements.
+     * Walk DOM tree depth-first, bottom-up: remove disallowed elements.
      */
     private function walkTree(DOMDocument $dom): void
     {
@@ -202,8 +203,9 @@ final readonly class ForumBodyPolicy
             return;
         }
 
+        /** @var DOMNode $child */
         foreach (iterator_to_array($element->childNodes) as $child) {
-            // From libxml 2.14 on, what an iframe and its kind hold is a CDATA section, like the code of a script
+            // From libxml 2.14 on, what an iframe and its kind hold is a CDATA section, like the code of a script.
             $isText = $child instanceof DOMCdataSection && !in_array($element->nodeName, ['script', 'style'], true);
             $parent->insertBefore($isText ? new DOMText($child->data) : $child, $element);
         }
@@ -229,6 +231,10 @@ final readonly class ForumBodyPolicy
             $allowedAttrs = self::ELEMENT_ATTRIBUTES[$tagName];
             $toRemove = [];
             $attributes = $element->attributes;
+
+            if ($attributes === null) {
+                continue;
+            }
 
             /** @var DOMAttr $attr */
             foreach (iterator_to_array($attributes) as $attr) {
@@ -355,25 +361,26 @@ final readonly class ForumBodyPolicy
 
     /**
      * Serialize and validate with defense-in-depth.
+     *
+     * Writes each node of the text rather than the document: no pattern has to
+     * take the wrapper away.
      */
     private function serializeAndValidate(DOMDocument $dom, string $originalHtml): string
     {
-        $html = $dom->saveHTML();
+        $wrapper = $dom->documentElement;
+        $html = '';
 
-        if ($html === false) {
-            return $this->escapeToPlaintext($originalHtml);
+        foreach ([$wrapper, $dom] as $parent) {
+            for ($node = $parent?->firstChild; $node !== null; $node = $node->nextSibling) {
+                $fragment = $node === $wrapper ? '' : $dom->saveHTML($node);
+
+                if ($fragment === false) {
+                    return $this->escapeToPlaintext($originalHtml);
+                }
+
+                $html .= $fragment;
+            }
         }
-
-        // Strip wrapper div
-        if (preg_match('#^<div>(.*)</div>$#s', $html, $matches)) {
-            $html = $matches[1];
-        }
-
-        // Strip <html><body> wrappers
-        $html = (string) preg_replace('#^<!DOCTYPE[^>]*>#i', '', $html);
-        $html = (string) preg_replace('#</?html[^>]*>#i', '', $html);
-        $html = (string) preg_replace('#</?body[^>]*>#i', '', $html);
-        $html = (string) preg_replace('#</?head[^>]*>#i', '', $html);
 
         // Remove CDATA and PIs from output
         $html = str_replace('<![CDATA[', '', $html);
@@ -407,6 +414,6 @@ final readonly class ForumBodyPolicy
 
     private function escapeToPlaintext(string $input): string
     {
-        return htmlspecialchars($input, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        return htmlspecialchars($input);
     }
 }

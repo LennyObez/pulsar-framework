@@ -24,7 +24,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
-          php-version: '8.5'
+          php-version-file: .php-version
           tools: composer:v2
 
       - name: Install dependencies
@@ -33,39 +33,93 @@ jobs:
       - name: Run Composer audit
         run: composer audit --format=json | tee audit-results.json
 
-      - name: Check for critical/high vulnerabilities
+      # The inline version this replaces exited 0 when the report could not be
+      # parsed, so an audit that failed to produce JSON read as "no
+      # vulnerabilities". The script fails closed and separates the two outcomes.
+      - name: Fail on ANY vulnerability advisory (zero-tolerance)
+        run: composer security:audit
+
+      # The root lockfile is not the whole dependency surface. Bundled extensions
+      # ship their own manifest and no lockfile, so the audit above cannot see
+      # what they require: extensions/auth alone declares league/oauth2-server,
+      # web-auth/webauthn-lib and web-token/jwt-framework — the OAuth2, WebAuthn
+      # and JWT implementations the framework ships for authentication — and none
+      # of the three appears in composer.lock. Each manifest is resolved to a
+      # throwaway lock here and audited against that.
+      - name: Audit every extension manifest that requires third-party code
         run: |
-          if php <<'PHP'
-          <?php
-          $json = file_get_contents("audit-results.json");
-          $data = json_decode($json, true);
-          if (!is_array($data)) { exit(0); }
-          $advisories = $data["advisories"] ?? [];
-          $critical = 0;
-          foreach ($advisories as $package => $issues) {
-            foreach ($issues as $issue) {
-              $severity = strtolower($issue["severity"] ?? "unknown");
-              if (in_array($severity, ["critical", "high"], true)) {
-                echo "CRITICAL/HIGH: {$package} — {$issue["title"]}\n";
-                $critical++;
-              }
-            }
-          }
-          exit($critical > 0 ? 1 : 0);
-          PHP
-          then
-            echo "No critical or high severity vulnerabilities found."
-          else
-            echo "::error::Critical or high severity vulnerabilities detected. See audit output above."
+          set -euo pipefail
+
+          manifests=$(find extensions -name composer.json -not -path '*/vendor/*' | sort)
+
+          if [ -z "$manifests" ]; then
+            echo "::error::No extension manifest found under extensions/. Discovery is broken — an empty set is how this gate silently stops gating."
             exit 1
           fi
+
+          audited=0
+
+          while IFS= read -r manifest; do
+            directory=$(dirname "$manifest")
+
+            # Third-party is everything that is not the interpreter, a PHP
+            # extension, or a sibling first-party package.
+            requirements=$(jq -r '
+              (.require // {})
+              | keys[]
+              | select(. != "php")
+              | select(startswith("ext-") | not)
+              | select(startswith("pulsar/") | not)
+            ' "$manifest")
+
+            if [ -z "$requirements" ]; then
+              echo "$manifest — no third-party requirements"
+              continue
+            fi
+
+            echo "::group::$manifest"
+            echo "$requirements"
+
+            # Auditing catches a vulnerable version; only Dependabot proposes a
+            # newer one. A manifest monitored by one and not the other is the
+            # blind spot this whole step exists to close, so the list in
+            # dependabot.yml is checked rather than trusted.
+            # Braces around the expansion: the `[` that opens the character class reads as
+            # an array subscript otherwise, which shellcheck refuses (SC1087) and which
+            # would silently change what this pattern matches.
+            if ! grep -qE "^[[:space:]]*(directory: |- )/${directory}[[:space:]]*\$" .github/dependabot.yml; then
+              echo "::error::$manifest requires third-party code, but /$directory has no entry in .github/dependabot.yml — nothing will ever propose an update for it."
+              exit 1
+            fi
+
+            composer update --working-dir="$directory" --no-install --no-audit --no-interaction --no-progress
+            composer audit --working-dir="$directory" --locked --format=json > "$directory/audit-results.json" || true
+            php tools/ci/assert-no-advisories.php "$directory/audit-results.json"
+
+            echo "::endgroup::"
+            audited=$((audited + 1))
+          done <<< "$manifests"
+
+          echo "Audited $audited extension manifest(s) declaring third-party requirements."
+
+      # An abandoned package receives no security fix, so it fails the audit in
+      # the root tree and in every isolated vendor-bin/ tree alike.
+      - name: Fail on abandoned packages and advisories in every dependency tree
+        run: |
+          set -euo pipefail
+          composer audit --locked --abandoned=fail --no-interaction
+          for tree in vendor-bin/*/; do
+            composer audit --locked --abandoned=fail --no-interaction --working-dir="$tree"
+          done
 
       - name: Upload audit results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dependency-audit-results
-          path: audit-results.json
+          path: |
+            audit-results.json
+            extensions/**/audit-results.json
           retention-days: 30
 
   js-audit:
@@ -80,26 +134,39 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
 
       - name: Setup pnpm
         uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
 
+      # The zero-tolerance check is one PHP script for both ecosystems, so PHP is
+      # set up here too. It parses a report; it needs no vendor/ tree.
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version-file: .php-version
+          coverage: none
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run pnpm audit
-        run: pnpm audit --audit-level=high || true
+      # `|| true` covers pnpm's non-zero exit when it finds something, and nothing
+      # else: the script below refuses to read a report pnpm failed to write.
+      - name: Capture pnpm audit report
+        run: pnpm audit --json > pnpm-audit-results.json || true
 
-      - name: Check for critical vulnerabilities
-        run: |
-          RESULT=$(pnpm audit --json 2>/dev/null || true)
-          CRITICAL=$(echo "$RESULT" | jq '.metadata.vulnerabilities.critical // 0' 2>/dev/null || echo "0")
-          HIGH=$(echo "$RESULT" | jq '.metadata.vulnerabilities.high // 0' 2>/dev/null || echo "0")
+      # This step used to sum `jq '... // 0'` into a shell arithmetic expansion.
+      # A failed audit left the capture empty, every jq call produced an empty
+      # string, `$((...))` coerced them to 0, and the step reported a clean tree
+      # for an audit that never ran — the exact defect the PHP half was rewritten
+      # to remove, left standing twelve lines below the comment recording the fix.
+      - name: Fail on ANY vulnerability advisory (zero-tolerance)
+        run: php tools/ci/assert-no-advisories.php --ecosystem=pnpm pnpm-audit-results.json
 
-          if [ "$CRITICAL" -gt 0 ] || [ "$HIGH" -gt 0 ]; then
-            echo "::error::Found $CRITICAL critical and $HIGH high severity JS vulnerabilities."
-            exit 1
-          fi
-
-          echo "No critical or high severity JS vulnerabilities found."
+      - name: Upload audit results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: js-dependency-audit-results
+          path: pnpm-audit-results.json
+          retention-days: 30

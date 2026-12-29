@@ -13,12 +13,13 @@ use RecursiveIteratorIterator;
 use RuntimeException;
 use SplFileInfo;
 
+use function bin2hex;
 use function dirname;
 use function file_put_contents;
 use function is_dir;
 use function mkdir;
+use function random_bytes;
 use function sys_get_temp_dir;
-use function uniqid;
 use function unlink;
 
 #[CoversClass(ViewRenderer::class)]
@@ -28,7 +29,7 @@ final class ViewRendererTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->templateDir = sys_get_temp_dir() . '/pulsar_view_test_' . uniqid();
+        $this->templateDir = sys_get_temp_dir() . '/pulsar_view_test_' . bin2hex(random_bytes(8));
         mkdir($this->templateDir, 0o755, true);
     }
 
@@ -43,7 +44,7 @@ final class ViewRendererTest extends TestCase
         $renderer = new ViewRenderer($this->templateDir);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Template not found:');
+        $this->expectExceptionMessageIsOrContains('Template not found:');
 
         $renderer->render('nonexistent');
     }
@@ -133,7 +134,7 @@ final class ViewRendererTest extends TestCase
         $renderer = new ViewRenderer($this->templateDir);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Template error');
+        $this->expectExceptionMessageIsOrContains('Template error');
 
         $renderer->render('throwing');
     }

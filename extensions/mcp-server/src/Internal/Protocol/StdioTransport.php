@@ -30,6 +30,19 @@ final readonly class StdioTransport
     public const int MAX_MESSAGE_SIZE = 2_097_152;
 
     /**
+     * The streams of the process are asked for when they are used: a web server has none of them.
+     *
+     * @param resource|null $input STDIN without it
+     * @param resource|null $output STDOUT without it
+     * @param resource|null $errors STDERR without it
+     */
+    public function __construct(
+        private mixed $input = null,
+        private mixed $output = null,
+        private mixed $errors = null,
+    ) {}
+
+    /**
      * Read a single line from STDIN.
      *
      * @return string|null The line content (without trailing newline), or null on EOF
@@ -38,7 +51,7 @@ final readonly class StdioTransport
      */
     public function readLine(): ?string
     {
-        $line = fgets(STDIN);
+        $line = fgets($this->input ?? STDIN);
 
         if ($line === false) {
             return null;
@@ -73,7 +86,7 @@ final readonly class StdioTransport
             );
         }
 
-        fwrite(STDOUT, $data);
+        fwrite($this->output ?? STDOUT, $data);
     }
 
     /**
@@ -81,6 +94,6 @@ final readonly class StdioTransport
      */
     public function writeError(string $message): void
     {
-        fwrite(STDERR, $message . "\n");
+        fwrite($this->errors ?? STDERR, $message . "\n");
     }
 }

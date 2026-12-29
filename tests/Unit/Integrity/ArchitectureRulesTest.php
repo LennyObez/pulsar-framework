@@ -7,47 +7,62 @@ namespace Pulsar\Tests\Unit\Integrity;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Pulsar\Tests\Support\Gates\GuardsGate;
+use Pulsar\Tests\Unit\Integrity\Support\DeptracCoverage;
 use Pulsar\Tests\Unit\Integrity\Support\ImportAnalyzer;
+use Pulsar\Tests\Unit\Integrity\Support\ModuleBoundaryScanner;
 use Pulsar\Tests\Unit\Integrity\Support\ModuleMap;
+use Pulsar\Tests\Unit\Integrity\Support\ScannedSource;
+use Pulsar\Tests\Unit\Integrity\Support\VendorPolicy;
 use Pulsar\Tests\Unit\Integrity\Support\VisibilityClassifier;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use SplFileInfo;
 
-use function array_keys;
+use function array_diff_key;
+use function array_flip;
 use function count;
 use function dirname;
 use function file_get_contents;
-use function glob;
 use function implode;
-use function in_array;
 use function is_array;
+use function is_string;
 use function json_decode;
-use function preg_match;
 use function sprintf;
 
 use const DIRECTORY_SEPARATOR;
-use const GLOB_ONLYDIR;
 use const JSON_THROW_ON_ERROR;
 
 /**
- * Architecture boundary enforcement tests.
- *
- * Scans all PHP files in src/ and extensions/\*\/src/ to enforce:
- * 1. No cross-module controller references
- * 2. No cross-module view references
- * 3. Cross-module imports must target #[Api] classes
- * 4. Adapter/Provider classes must not leak into Contract namespaces
- * 5. Core must have no forbidden vendor SDK dependencies
- *
- * Plus fixture validation tests that prove each rule's detection works.
- *
- * Run in isolation:
- *   vendor/bin/phpunit -c tools/php/phpunit.xml --filter ArchitectureRulesTest
+ * Module boundaries over every PSR-4 root the runtime autoloads from: no controller or view of another
+ * module, imports of #[Api] types only, no adapter in a contract namespace, no vendor SDK in the core.
+ * {@see ModuleBoundaryScanner} names each file's module.
  */
 #[CoversNothing]
 final class ArchitectureRulesTest extends TestCase
 {
+    /**
+     * Root namespaces of frameworks production code must not import.
+     *
+     * Public so the negative test names the same list the rule enforces.
+     *
+     * @var list<string>
+     */
+    public const array COMPETITOR_PREFIXES = [
+        'Symfony\\',
+        'Illuminate\\',
+        'Laravel\\',
+        'Doctrine\\',
+        'GuzzleHttp\\',
+        'Monolog\\',
+        'Laminas\\',
+        'Zend\\',
+        'Nette\\',
+        'Yiisoft\\',
+        'Cake\\',
+        'Slim\\',
+    ];
+
+    /** Baseline: non-#[Api] classes known to be named across modules, with the reason. */
+    public const string BASELINE_PATH = __DIR__ . '/architecture-baseline.json';
+
     /** Packages explicitly allowed in composer.json "require" (production deps). */
     private const array VENDOR_ALLOWLIST = [
         'php',
@@ -74,246 +89,121 @@ final class ArchitectureRulesTest extends TestCase
         'sendgrid/',
     ];
 
-    /** @var array<string, list<string>> filepath => list of referenced Pulsar FQCNs */
-    private static array $fileReferences = [];
-
-    /** @var array<string, string> filepath => namespace of the file */
-    private static array $fileNamespaces = [];
+    /** @var list<ScannedSource> */
+    private static array $sources = [];
 
     private static string $rootDir;
 
     public static function setUpBeforeClass(): void
     {
         self::$rootDir = dirname(__DIR__, 3);
-        self::$fileReferences = [];
-        self::$fileNamespaces = [];
-
-        // Scan src/
-        self::scanDirectory(self::$rootDir . DIRECTORY_SEPARATOR . 'src');
-
-        // Scan extensions/*/src/
-        $extDirs = glob(self::$rootDir . DIRECTORY_SEPARATOR . 'extensions' . DIRECTORY_SEPARATOR . '*' . DIRECTORY_SEPARATOR . 'src', GLOB_ONLYDIR);
-        if ($extDirs !== false) {
-            foreach ($extDirs as $extDir) {
-                self::scanDirectory($extDir);
-            }
-        }
+        self::$sources = ModuleBoundaryScanner::forRepository(self::$rootDir, self::COMPETITOR_PREFIXES)->sources();
     }
 
-    // ---------------------------------------------------------------
-    // Rule 1: No cross-module controller references
-    // ---------------------------------------------------------------
+    #[Test]
+    public function every_source_file_has_a_module_identity(): void
+    {
+        self::assertGreaterThan(2000, count(self::$sources), 'the scan reached too few files to have read the roots');
+
+        $unresolved = ModuleBoundaryScanner::unresolvedModules(self::$sources);
+
+        self::assertSame(
+            [],
+            $unresolved,
+            "These files belong to no module the rules can name, so every boundary rule would read them as foreign:\n- "
+            . implode("\n- ", $unresolved),
+        );
+    }
 
     #[Test]
     public function cross_module_controller_references_are_forbidden(): void
     {
+        $violations = ModuleBoundaryScanner::controllerViolations(self::$sources);
+
+        self::assertSame([], $violations, "Cross-module controller references found:\n- " . implode("\n- ", $violations));
+    }
+
+    #[Test]
+    public function competitor_framework_imports_are_forbidden_in_production_code(): void
+    {
+        // Pulsar builds its own components; Psr\* interfaces are standards and allowed.
+        // An undeclared transitive dependency here fatals on `composer install --no-dev`.
         $violations = [];
 
-        foreach (self::$fileReferences as $filePath => $references) {
-            $sourceNamespace = self::$fileNamespaces[$filePath] ?? '';
-
-            foreach ($references as $ref) {
-                if (!ModuleMap::isController($ref)) {
-                    continue;
-                }
-
-                if (ModuleMap::sameModule($sourceNamespace, $ref)) {
-                    continue;
-                }
-
-                $violations[] = sprintf(
-                    '%s references controller %s (different module)',
-                    self::shortPath($filePath),
-                    $ref,
-                );
+        foreach (self::$sources as $source) {
+            foreach ($source->foreignReferences as $reference) {
+                $violations[] = sprintf('%s imports %s', $source->relativePath, $reference);
             }
         }
 
-        self::assertEmpty(
+        self::assertSame(
+            [],
             $violations,
-            "Cross-module controller references found:\n- " . implode("\n- ", $violations),
+            'Production code must not import competitor frameworks. Reimplement natively or depend on '
+            . "a PSR interface.\nFound:\n- " . implode("\n- ", $violations),
         );
     }
-
-    // ---------------------------------------------------------------
-    // Rule 2: No cross-module view references
-    // ---------------------------------------------------------------
 
     #[Test]
     public function cross_module_view_references_are_forbidden(): void
     {
-        $violations = [];
+        $violations = ModuleBoundaryScanner::viewViolations(self::$sources);
 
-        foreach (self::$fileReferences as $filePath => $references) {
-            $sourceNamespace = self::$fileNamespaces[$filePath] ?? '';
-
-            foreach ($references as $ref) {
-                if (!ModuleMap::isView($ref)) {
-                    continue;
-                }
-
-                if (ModuleMap::sameModule($sourceNamespace, $ref)) {
-                    continue;
-                }
-
-                $violations[] = sprintf(
-                    '%s references view %s (different module)',
-                    self::shortPath($filePath),
-                    $ref,
-                );
-            }
-        }
-
-        self::assertEmpty(
-            $violations,
-            "Cross-module view references found:\n- " . implode("\n- ", $violations),
-        );
+        self::assertSame([], $violations, "Cross-module view references found:\n- " . implode("\n- ", $violations));
     }
-
-    // ---------------------------------------------------------------
-    // Rule 3: Cross-module imports must target #[Api] classes
-    //
-    // Uses a baseline file to track known violations. The test fails
-    // only when NEW violations appear (not in the baseline). Fixing
-    // existing violations and removing them from the baseline is
-    // encouraged. Regenerate baseline:
-    //   vendor/bin/phpunit -c tools/php/phpunit.xml --filter cross_module_imports
-    // then copy the "new violations" list into the baseline file.
-    // ---------------------------------------------------------------
-
-    /** Baseline: non-#[Api] classes that are known to be imported cross-module. */
-    private const string BASELINE_PATH = __DIR__ . '/architecture-baseline.json';
 
     #[Test]
     public function cross_module_imports_must_target_public_api(): void
     {
-        $baseline = self::loadBaseline();
+        $imports = ModuleBoundaryScanner::crossModuleImports(self::$sources);
         $violations = [];
 
-        foreach (self::$fileReferences as $filePath => $references) {
-            $sourceNamespace = self::$fileNamespaces[$filePath] ?? '';
-
-            // Composition roots are exempt
-            if (ModuleMap::isCompositionRoot($sourceNamespace)) {
-                continue;
-            }
-
-            foreach ($references as $ref) {
-                // Same module — no restriction
-                if (ModuleMap::sameModule($sourceNamespace, $ref)) {
-                    continue;
-                }
-
-                // The Api attribute classes themselves are always accessible
-                if ($ref === 'Pulsar\Api\Api' || $ref === 'Pulsar\Api\Internal') {
-                    continue;
-                }
-
-                // Skip baselined classes (known debt)
-                if (in_array($ref, $baseline, true)) {
-                    continue;
-                }
-
-                if (!VisibilityClassifier::isCrossModuleSafe($ref)) {
-                    $violations[] = sprintf(
-                        '%s imports non-#[Api] class %s (cross-module)',
-                        self::shortPath($filePath),
-                        $ref,
-                    );
-                }
-            }
+        foreach (array_diff_key($imports, array_flip(self::baselinedTargets())) as $target => $files) {
+            $violations[] = sprintf('%s imported by %s', $target, implode(', ', $files));
         }
 
-        self::assertEmpty(
+        self::assertSame(
+            [],
             $violations,
-            "NEW cross-module imports targeting non-#[Api] classes (not in baseline):\n- "
-            . implode("\n- ", $violations)
+            "Cross-module imports of non-#[Api] classes not in the baseline:\n- " . implode("\n- ", $violations)
             . "\n\nTo fix: add #[Api] to the target class, or move the import within the same module."
-            . "\nTo baseline (last resort): add the target class to " . self::BASELINE_PATH,
+            . "\nTo baseline (last resort, with the reason): " . self::BASELINE_PATH,
         );
     }
 
-    // ---------------------------------------------------------------
-    // Rule 4: Adapters must not leak into Contracts
-    // ---------------------------------------------------------------
+    /**
+     * A baseline entry whose violation is gone excuses the next one silently.
+     */
+    #[Test]
+    public function the_baseline_has_no_stale_entries(): void
+    {
+        $stale = ModuleBoundaryScanner::staleBaselineEntries(
+            ModuleBoundaryScanner::crossModuleImports(self::$sources),
+            self::baselinedTargets(),
+        );
+
+        self::assertSame(
+            [],
+            $stale,
+            'These baseline entries no longer correspond to a cross-module import; remove them from '
+            . self::BASELINE_PATH . ":\n- " . implode("\n- ", $stale),
+        );
+    }
 
     #[Test]
     public function adapters_must_not_leak_into_contracts(): void
     {
-        $violations = [];
+        $violations = ModuleBoundaryScanner::contractAdapterViolations(self::$sources);
 
-        foreach (self::$fileReferences as $filePath => $references) {
-            $sourceNamespace = self::$fileNamespaces[$filePath] ?? '';
-
-            if (!ModuleMap::isContract($sourceNamespace)) {
-                continue;
-            }
-
-            foreach ($references as $ref) {
-                if (ModuleMap::isAdapter($ref)) {
-                    $violations[] = sprintf(
-                        '%s (contract) imports adapter/provider %s',
-                        self::shortPath($filePath),
-                        $ref,
-                    );
-                }
-            }
-        }
-
-        self::assertEmpty(
-            $violations,
-            "Adapter/provider classes leaked into contracts:\n- " . implode("\n- ", $violations),
-        );
+        self::assertSame([], $violations, "Adapter/provider classes leaked into contracts:\n- " . implode("\n- ", $violations));
     }
-
-    // ---------------------------------------------------------------
-    // Rule 5: Core has no forbidden vendor SDK dependencies
-    // ---------------------------------------------------------------
 
     #[Test]
     public function core_has_no_forbidden_vendor_dependencies(): void
     {
-        $composerPath = self::$rootDir . DIRECTORY_SEPARATOR . 'composer.json';
-        /** @var array{require?: array<string, string>} $composer */
-        $composer = json_decode(
-            (string) file_get_contents($composerPath),
-            true,
-            512,
-            JSON_THROW_ON_ERROR,
+        $forbidden = self::vendorPolicy()->forbiddenRequirements(
+            self::$rootDir . DIRECTORY_SEPARATOR . 'composer.json',
         );
-
-        /** @var list<string> $require */
-        $require = array_keys($composer['require'] ?? []);
-        $forbidden = [];
-
-        foreach ($require as $package) {
-            // Check allowlist
-            if (in_array($package, self::VENDOR_ALLOWLIST, true)) {
-                continue;
-            }
-
-            // Check prefix allowlist
-            $allowed = false;
-            foreach (self::VENDOR_PREFIX_ALLOWLIST as $prefix) {
-                if (str_starts_with($package, $prefix)) {
-                    $allowed = true;
-
-                    break;
-                }
-            }
-            if ($allowed) {
-                continue;
-            }
-
-            // Check denylist
-            foreach (self::VENDOR_DENYLIST as $pattern) {
-                if (str_starts_with($package, $pattern)) {
-                    $forbidden[] = sprintf('%s (matches vendor SDK denylist pattern: %s)', $package, $pattern);
-
-                    continue 2;
-                }
-            }
-        }
 
         self::assertEmpty(
             $forbidden,
@@ -321,38 +211,21 @@ final class ArchitectureRulesTest extends TestCase
         );
     }
 
-    // ---------------------------------------------------------------
-    // Rule 6: Deptrac config covers all extensions
-    // ---------------------------------------------------------------
-
     #[Test]
     public function deptrac_config_covers_all_extensions(): void
     {
-        $deptracPath = self::$rootDir . DIRECTORY_SEPARATOR . 'tools'
-            . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'deptrac.yaml';
+        $coverage = new DeptracCoverage(self::$rootDir);
 
-        $deptracContent = (string) file_get_contents($deptracPath);
-
-        $extDirs = glob(
-            self::$rootDir . DIRECTORY_SEPARATOR . 'extensions' . DIRECTORY_SEPARATOR . '*' . DIRECTORY_SEPARATOR . 'src',
-            GLOB_ONLYDIR,
+        self::assertNotSame(
+            [],
+            $coverage->extensionNamespaces(),
+            'no extensions found at all — the check would pass vacuously',
         );
 
-        $uncovered = [];
-
-        if ($extDirs !== false) {
-            foreach ($extDirs as $extDir) {
-                // Extract extension name from path: extensions/{Name}/src
-                if (preg_match('/extensions[\\\\\/]([^\\\\\/]+)[\\\\\/]src$/', $extDir, $matches) === 1) {
-                    $extName = $matches[1];
-                    $namespace = 'Pulsar\\\\Extension\\\\' . ucfirst($extName);
-
-                    if (!str_contains($deptracContent, $namespace)) {
-                        $uncovered[] = $extName;
-                    }
-                }
-            }
-        }
+        $uncovered = $coverage->uncoveredExtensions(
+            self::$rootDir . DIRECTORY_SEPARATOR . 'tools'
+            . DIRECTORY_SEPARATOR . 'php' . DIRECTORY_SEPARATOR . 'deptrac.yaml',
+        );
 
         self::assertEmpty(
             $uncovered,
@@ -363,10 +236,14 @@ final class ArchitectureRulesTest extends TestCase
     }
 
     // ---------------------------------------------------------------
-    // Fixture validation tests — prove detection works
+    // Fixture validation tests — prove the classifiers the rules use
     // ---------------------------------------------------------------
 
     #[Test]
+    #[GuardsGate(
+        gate: 'ArchitectureRulesTest::cross_module_imports_must_target_public_api',
+        plants: 'a fixture importing another module\'s \\Internal\\ namespace',
+    )]
     public function fixture_detects_internal_cross_module_import(): void
     {
         $fixturePath = __DIR__ . DIRECTORY_SEPARATOR . 'Fixture'
@@ -382,6 +259,10 @@ final class ArchitectureRulesTest extends TestCase
     }
 
     #[Test]
+    #[GuardsGate(
+        gate: 'ArchitectureRulesTest::cross_module_controller_references_are_forbidden',
+        plants: "a fixture in one module referencing another module's controller",
+    )]
     public function fixture_detects_cross_module_controller_ref(): void
     {
         $fixturePath = __DIR__ . DIRECTORY_SEPARATOR . 'Fixture'
@@ -399,6 +280,10 @@ final class ArchitectureRulesTest extends TestCase
     }
 
     #[Test]
+    #[GuardsGate(
+        gate: 'ArchitectureRulesTest::adapters_must_not_leak_into_contracts',
+        plants: 'a fixture placing an adapter inside a Contract namespace',
+    )]
     public function fixture_detects_adapter_leak_in_contract(): void
     {
         $fixturePath = __DIR__ . DIRECTORY_SEPARATOR . 'Fixture'
@@ -418,6 +303,10 @@ final class ArchitectureRulesTest extends TestCase
     }
 
     #[Test]
+    #[GuardsGate(
+        gate: 'ArchitectureRulesTest::cross_module_view_references_are_forbidden',
+        plants: "a fixture in one module referencing another module's view",
+    )]
     public function fixture_detects_cross_module_view_ref(): void
     {
         $fixturePath = __DIR__ . DIRECTORY_SEPARATOR . 'Fixture'
@@ -429,6 +318,10 @@ final class ArchitectureRulesTest extends TestCase
     }
 
     #[Test]
+    #[GuardsGate(
+        gate: 'ArchitectureRulesTest::cross_module_imports_must_target_public_api',
+        plants: 'a fixture reaching a cross-module symbol by fully-qualified name rather than by import',
+    )]
     public function fixture_detects_fully_qualified_reference(): void
     {
         $fixturePath = __DIR__ . DIRECTORY_SEPARATOR . 'Fixture'
@@ -442,109 +335,41 @@ final class ArchitectureRulesTest extends TestCase
         );
     }
 
-    // ---------------------------------------------------------------
-    // Helpers
-    // ---------------------------------------------------------------
-
-    private static function scanDirectory(string $directory): void
+    /**
+     * The vendor rule, built from the lists this class declares, so the negative test
+     * exercises the shipped policy rather than a restatement of it.
+     */
+    public static function vendorPolicy(): VendorPolicy
     {
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($directory),
-        );
-
-        /** @var SplFileInfo $file */
-        foreach ($iterator as $file) {
-            if ($file->getExtension() !== 'php') {
-                continue;
-            }
-
-            $filePath = $file->getPathname();
-
-            // Skip test fixtures
-            if (str_contains($filePath, 'Fixture')) {
-                continue;
-            }
-
-            $references = ImportAnalyzer::extractReferences($filePath);
-            if ($references !== []) {
-                self::$fileReferences[$filePath] = $references;
-            }
-
-            // Extract namespace for module identification
-            $namespace = self::extractNamespace($filePath);
-            if ($namespace !== null) {
-                self::$fileNamespaces[$filePath] = $namespace;
-            }
-        }
-    }
-
-    private static function extractNamespace(string $filePath): ?string
-    {
-        $code = file_get_contents($filePath);
-        if ($code === false) {
-            return null;
-        }
-
-        $tokens = token_get_all($code);
-        $namespace = '';
-
-        for ($i = 0, $count = count($tokens); $i < $count; $i++) {
-            if (!is_array($tokens[$i])) {
-                continue;
-            }
-
-            if ($tokens[$i][0] !== T_NAMESPACE) {
-                continue;
-            }
-
-            // Skip whitespace after "namespace"
-            $i++;
-            while ($i < $count && is_array($tokens[$i]) && $tokens[$i][0] === T_WHITESPACE) {
-                $i++;
-            }
-
-            // Collect the namespace name
-            while ($i < $count && $tokens[$i] !== ';' && $tokens[$i] !== '{') {
-                if (is_array($tokens[$i])) {
-                    $namespace .= $tokens[$i][1];
-                }
-                $i++;
-            }
-
-            break;
-        }
-
-        // Append class name from filename for FQCN
-        $basename = basename($filePath, '.php');
-
-        return $namespace !== '' ? $namespace . '\\' . $basename : null;
+        return new VendorPolicy(self::VENDOR_ALLOWLIST, self::VENDOR_PREFIX_ALLOWLIST, self::VENDOR_DENYLIST);
     }
 
     /**
-     * Load the baseline of known cross-module non-#[Api] import targets.
+     * The baselined targets; a missing or malformed baseline fails rather than excusing nothing.
      *
-     * @return list<string> Baselined FQCNs
+     * @return list<string>
      */
-    private static function loadBaseline(): array
+    public static function baselinedTargets(string $path = self::BASELINE_PATH): array
     {
-        if (!file_exists(self::BASELINE_PATH)) {
-            return [];
-        }
+        $content = file_get_contents($path);
 
-        $content = file_get_contents(self::BASELINE_PATH);
-        if ($content === false) {
-            return [];
-        }
+        self::assertIsString($content, 'the architecture baseline is unreadable at ' . $path);
 
-        /** @var array<string, string> $data */
+        /** @var mixed $data */
         $data = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
 
-        /** @var list<string> */
-        return array_keys($data);
-    }
+        self::assertTrue(is_array($data), 'the architecture baseline is not a JSON object');
 
-    private static function shortPath(string $filePath): string
-    {
-        return str_replace(self::$rootDir . DIRECTORY_SEPARATOR, '', $filePath);
+        $targets = [];
+
+        foreach ($data as $target => $reason) {
+            self::assertTrue(
+                is_string($target) && is_string($reason) && $reason !== '',
+                'every baseline entry must name a target and give its reason',
+            );
+            $targets[] = $target;
+        }
+
+        return $targets;
     }
 }

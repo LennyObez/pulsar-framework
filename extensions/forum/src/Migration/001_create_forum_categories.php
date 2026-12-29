@@ -4,19 +4,28 @@ declare(strict_types=1);
 
 use Pulsar\Database\ConnectionInterface;
 use Pulsar\Database\Migration\MigrationInterface;
+use Pulsar\Database\Schema\IndexColumn;
+use Pulsar\Database\Schema\IndexOperations;
+use Pulsar\Database\Schema\SchemaCapabilities;
 use Pulsar\Extension\Forum\Migration\ForumDdl;
 
 return new class implements MigrationInterface {
     public function up(ConnectionInterface $connection): void
     {
         $driver = $connection->driver();
+        $indexes = new IndexOperations($connection);
 
-        $connection->execute(ForumDdl::adapt(<<<'SQL'
+        $noSelfParent = new SchemaCapabilities($driver)->supportsCheckOnForeignKey()
+            ? 'CONSTRAINT chk_category_no_self_parent CHECK (parent_id IS NULL OR parent_id != id)'
+            : 'is_own_parent BOOLEAN GENERATED ALWAYS AS (parent_id = id) VIRTUAL,
+                CONSTRAINT chk_category_no_self_parent CHECK (is_own_parent IS NULL OR is_own_parent = 0)';
+
+        $connection->execute(ForumDdl::adapt(<<<SQL
             CREATE TABLE IF NOT EXISTS forum_categories (
                 id VARCHAR(36) NOT NULL,
                 tenant_id VARCHAR(36) DEFAULT NULL,
                 parent_id VARCHAR(36) DEFAULT NULL,
-                name VARCHAR(200) NOT NULL,
+                name VARCHAR(200) NOT NULL DEFAULT '',
                 slug VARCHAR(200) NOT NULL,
                 description TEXT DEFAULT NULL,
                 sort_order INTEGER NOT NULL DEFAULT 0,
@@ -28,19 +37,18 @@ return new class implements MigrationInterface {
                 deleted_at TIMESTAMPTZ DEFAULT NULL,
                 PRIMARY KEY (id),
                 CONSTRAINT fk_category_parent FOREIGN KEY (parent_id) REFERENCES forum_categories (id) ON DELETE SET NULL,
-                CONSTRAINT chk_category_no_self_parent CHECK (parent_id IS NULL OR parent_id != id)
+                $noSelfParent
             )
             SQL, $driver));
 
-        $connection->execute(<<<'SQL'
-            CREATE UNIQUE INDEX IF NOT EXISTS uq_category_slug_tenant
-                ON forum_categories (slug, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000'))
-            SQL);
+        $indexes->ensure(
+            'forum_categories',
+            'uq_category_slug_tenant',
+            ['slug', IndexColumn::nullAs('tenant_id', '00000000-0000-0000-0000-000000000000')],
+            unique: true,
+        );
 
-        $connection->execute(<<<'SQL'
-            CREATE INDEX IF NOT EXISTS idx_category_parent_sort
-                ON forum_categories (parent_id, sort_order)
-            SQL);
+        $indexes->ensure('forum_categories', 'idx_category_parent_sort', ['parent_id', 'sort_order']);
     }
 
     public function down(ConnectionInterface $connection): void
