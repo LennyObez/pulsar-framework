@@ -7,10 +7,6 @@
  * @var string $retry_url
  */
 
-use function htmlspecialchars;
-
-use const ENT_QUOTES;
-
 /*
 PLAIN TEXT VERSION:
 

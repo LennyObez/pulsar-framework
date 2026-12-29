@@ -12,10 +12,6 @@
  * @var string $invoice_url
  */
 
-use function htmlspecialchars;
-
-use const ENT_QUOTES;
-
 /*
 PLAIN TEXT VERSION:
 

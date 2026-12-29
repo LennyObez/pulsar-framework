@@ -8,10 +8,6 @@
  * @var string $reason
  */
 
-use function htmlspecialchars;
-
-use const ENT_QUOTES;
-
 /*
 PLAIN TEXT VERSION:
 

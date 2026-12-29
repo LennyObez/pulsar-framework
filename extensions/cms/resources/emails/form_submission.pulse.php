@@ -7,11 +7,6 @@
  * @var string $submission_id
  */
 
-use function htmlspecialchars;
-use function is_string;
-
-use const ENT_QUOTES;
-
 /*
 PLAIN TEXT VERSION:
 

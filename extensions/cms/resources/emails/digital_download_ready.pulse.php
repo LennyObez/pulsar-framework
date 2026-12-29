@@ -7,10 +7,6 @@
  * @var int|string $expiry_days
  */
 
-use function htmlspecialchars;
-
-use const ENT_QUOTES;
-
 /*
 PLAIN TEXT VERSION:
 

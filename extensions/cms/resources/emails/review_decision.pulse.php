@@ -10,11 +10,6 @@
  * @var string $content_url
  */
 
-use function htmlspecialchars;
-use function ucfirst;
-
-use const ENT_QUOTES;
-
 /*
 PLAIN TEXT VERSION:
 
