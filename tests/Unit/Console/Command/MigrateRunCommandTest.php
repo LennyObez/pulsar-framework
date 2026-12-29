@@ -18,9 +18,10 @@ use Pulsar\Database\Migration\MigrationRunner;
 use Pulsar\Database\Result;
 use RuntimeException;
 
+use function bin2hex;
 use function mkdir;
+use function random_bytes;
 use function sys_get_temp_dir;
-use function uniqid;
 
 #[CoversClass(MigrateRunCommand::class)]
 final class MigrateRunCommandTest extends TestCase
@@ -29,7 +30,7 @@ final class MigrateRunCommandTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pulsar_test_' . uniqid();
+        $this->tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pulsar_test_' . bin2hex(random_bytes(8));
         mkdir($this->tmpDir, 0o777, true);
     }
 
