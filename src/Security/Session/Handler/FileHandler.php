@@ -8,6 +8,8 @@ use InvalidArgumentException;
 use Override;
 use Pulsar\Api\Internal;
 use Pulsar\Security\Exception\SecurityException;
+use SessionIdInterface;
+use SessionUpdateTimestampHandlerInterface;
 
 use function file_get_contents;
 use function file_put_contents;
@@ -30,8 +32,10 @@ use const LOCK_EX;
  * Stores session data as files in a configurable directory with atomic writes.
  */
 #[Internal]
-final class FileHandler implements SessionHandlerInterface
+final class FileHandler implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface
 {
+    use SessionHandlerDefaults;
+
     private string $savePath = '';
 
     /**
@@ -79,6 +83,12 @@ final class FileHandler implements SessionHandlerInterface
         $data = file_get_contents($file);
 
         return $data !== false ? $data : '';
+    }
+
+    #[Override]
+    public function validateId(string $id): bool
+    {
+        return self::isIdentifier($id) && is_file($this->sessionFile($id));
     }
 
     #[Override]
@@ -173,9 +183,14 @@ final class FileHandler implements SessionHandlerInterface
         throw SecurityException::sessionHandlerNotSupported('concurrency control', 'file');
     }
 
+    private static function isIdentifier(string $id): bool
+    {
+        return preg_match('/^[0-9a-f]+$/D', $id) === 1;
+    }
+
     private function sessionFile(string $id): string
     {
-        if (preg_match('/^[0-9a-f]+$/', $id) !== 1) {
+        if (!self::isIdentifier($id)) {
             throw new InvalidArgumentException('Invalid session ID format');
         }
 

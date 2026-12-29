@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Pulsar\DataProtection\DefaultRetentionPolicy;
 use Pulsar\DataProtection\SessionPurge;
-use Pulsar\Security\Session\Handler\SessionHandlerInterface;
+use Pulsar\Tests\Support\PlainSessionHandler;
 
 #[CoversClass(SessionPurge::class)]
 final class SessionPurgeTest extends TestCase
@@ -17,53 +17,39 @@ final class SessionPurgeTest extends TestCase
     #[Test]
     public function purgeCallsGcWithRetentionDaysInSeconds(): void
     {
-        $handler = $this->createStub(SessionHandlerInterface::class);
-        $handler->method('gc')->willReturn(5);
+        $given = null;
+        $purge = new SessionPurge(new PlainSessionHandler(static function (int $lifetime) use (&$given): int {
+            $given = $lifetime;
 
-        $purge = new SessionPurge($handler);
-        $policy = new DefaultRetentionPolicy('sessions', 30);
+            return 5;
+        }));
 
-        $count = $purge->purge($policy);
-
-        self::assertSame(5, $count);
+        self::assertSame(5, $purge->purge(new DefaultRetentionPolicy('sessions', 30)));
+        self::assertSame(30 * 86_400, $given);
     }
 
     #[Test]
     public function purgeReturnsZeroForIndefiniteRetention(): void
     {
-        $handler = $this->createStub(SessionHandlerInterface::class);
+        $purge = new SessionPurge(new PlainSessionHandler(static fn(): int => self::fail('Nothing is erased.')));
 
-        $purge = new SessionPurge($handler);
-        $policy = new DefaultRetentionPolicy('sessions', 0); // Indefinite
-
-        $count = $purge->purge($policy);
-
-        self::assertSame(0, $count);
+        self::assertSame(0, $purge->purge(new DefaultRetentionPolicy('sessions', 0)));
     }
 
     #[Test]
     public function purgeHandlesGcReturningFalse(): void
     {
-        $handler = $this->createStub(SessionHandlerInterface::class);
-        $handler->method('gc')->willReturn(false);
+        $purge = new SessionPurge(new PlainSessionHandler(static fn(): false => false));
 
-        $purge = new SessionPurge($handler);
-        $policy = new DefaultRetentionPolicy('sessions', 7);
-
-        $count = $purge->purge($policy);
-
-        self::assertSame(0, $count);
+        self::assertSame(0, $purge->purge(new DefaultRetentionPolicy('sessions', 7)));
     }
 
     #[Test]
     public function countExpiredReturnsZero(): void
     {
-        $handler = $this->createStub(SessionHandlerInterface::class);
-
-        $purge = new SessionPurge($handler);
-        $policy = new DefaultRetentionPolicy('sessions', 30);
+        $purge = new SessionPurge(new PlainSessionHandler());
 
         // Session handlers don't support count-only — always returns 0
-        self::assertSame(0, $purge->countExpired($policy));
+        self::assertSame(0, $purge->countExpired(new DefaultRetentionPolicy('sessions', 30)));
     }
 }

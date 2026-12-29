@@ -7,6 +7,8 @@ namespace Pulsar\Security\Session\Handler;
 use Override;
 use Pulsar\Api\Internal;
 use Pulsar\Security\Exception\SecurityException;
+use SessionIdInterface;
+use SessionUpdateTimestampHandlerInterface;
 
 /**
  * In-memory array session handler for testing.
@@ -14,8 +16,10 @@ use Pulsar\Security\Exception\SecurityException;
  * Stores all session data in a PHP array that does not persist between requests.
  */
 #[Internal]
-final class ArrayHandler implements SessionHandlerInterface
+final class ArrayHandler implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface
 {
+    use SessionHandlerDefaults;
+
     /** @var array<string, string> */
     private array $sessions = [];
 
@@ -35,6 +39,12 @@ final class ArrayHandler implements SessionHandlerInterface
     public function read(string $id): string
     {
         return $this->sessions[$id] ?? '';
+    }
+
+    #[Override]
+    public function validateId(string $id): bool
+    {
+        return isset($this->sessions[$id]);
     }
 
     #[Override]

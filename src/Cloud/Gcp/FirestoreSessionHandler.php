@@ -9,7 +9,10 @@ use Pulsar\Api\Internal;
 use Pulsar\Cloud\CloudException;
 use Pulsar\Cloud\CloudHttpClient;
 use Pulsar\Cloud\Gcp\Config\GcpConfig;
+use Pulsar\Security\Session\Handler\SessionHandlerDefaults;
 use Pulsar\Security\Session\Handler\SessionHandlerInterface;
+use SessionIdInterface;
+use SessionUpdateTimestampHandlerInterface;
 
 use function count;
 use function end;
@@ -29,8 +32,10 @@ use const JSON_THROW_ON_ERROR;
  * concurrency control, session listing, and revocation.
  */
 #[Internal]
-final class FirestoreSessionHandler implements SessionHandlerInterface
+final class FirestoreSessionHandler implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface
 {
+    use SessionHandlerDefaults;
+
     private const string API_BASE = 'https://firestore.googleapis.com/v1';
 
     private ?string $contextUserId = null;

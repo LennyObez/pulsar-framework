@@ -9,7 +9,10 @@ use Pulsar\Api\Internal;
 use Pulsar\Cloud\Azure\Config\AzureConfig;
 use Pulsar\Cloud\CloudException;
 use Pulsar\Cloud\CloudHttpClient;
+use Pulsar\Security\Session\Handler\SessionHandlerDefaults;
 use Pulsar\Security\Session\Handler\SessionHandlerInterface;
+use SessionIdInterface;
+use SessionUpdateTimestampHandlerInterface;
 
 use function count;
 use function json_decode;
@@ -28,8 +31,10 @@ use const JSON_THROW_ON_ERROR;
  * Uses the Cosmos DB SQL API (Core API) with OAuth2 tokens.
  */
 #[Internal]
-final class CosmosDbSessionHandler implements SessionHandlerInterface
+final class CosmosDbSessionHandler implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface
 {
+    use SessionHandlerDefaults;
+
     private ?string $contextUserId = null;
     private string $contextIpAddress = '';
     private string $contextUserAgent = '';

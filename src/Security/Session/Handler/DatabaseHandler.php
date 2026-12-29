@@ -9,6 +9,8 @@ use Override;
 use PDO;
 use PDOException;
 use Pulsar\Api\Internal;
+use SessionIdInterface;
+use SessionUpdateTimestampHandlerInterface;
 
 use function is_string;
 use function preg_match;
@@ -33,8 +35,10 @@ use function time;
  *     CREATE INDEX idx_sessions_last_activity ON sessions (last_activity);
  */
 #[Internal]
-final class DatabaseHandler implements SessionHandlerInterface
+final class DatabaseHandler implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface
 {
+    use SessionHandlerDefaults;
+
     private ?string $contextUserId = null;
 
     private string $contextIpAddress = '';
@@ -94,6 +98,17 @@ final class DatabaseHandler implements SessionHandlerInterface
         $data = $stmt->fetchColumn();
 
         return is_string($data) ? $data : '';
+    }
+
+    #[Override]
+    public function validateId(string $id): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT 1 FROM $this->tableName WHERE id = ?",
+        );
+        $stmt->execute([$id]);
+
+        return $stmt->fetchColumn() !== false;
     }
 
     #[Override]

@@ -9,6 +9,8 @@ use Pulsar\Api\Internal;
 use Pulsar\Config\SessionConfig;
 use Pulsar\Security\Exception\SecurityException;
 use Pulsar\Security\Session\SessionEncryption;
+use SessionIdInterface;
+use SessionUpdateTimestampHandlerInterface;
 
 use function json_decode;
 use function json_encode;
@@ -31,8 +33,10 @@ use function time;
  * Not recommended for regulated workloads. Use Redis or Database handler instead.
  */
 #[Internal]
-final class CookieHandler implements CookieSessionHandlerInterface
+final class CookieHandler implements CookieSessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface
 {
+    use SessionHandlerDefaults;
+
     private const int HARD_SIZE_CAP = 4096;
 
     /** @var array<string, string> Session data indexed by session ID */
