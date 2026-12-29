@@ -33,11 +33,14 @@ final class EveryFileCompilesGateTest extends TestCase
         // Files that are wrong on purpose live among the tests, and those of others in vendor.
         $this->plantFile($tree, 'tests/broken.php', "<?php\n\n\$a = ;\n");
         $this->plantFile($tree, 'vendor/broken.php', "<?php\n\n\$a = ;\n");
+        $this->plantFile($tree, '.hidden/broken.php', "<?php\n\n\$a = ;\n");
+        // A hidden file is part of the package all the same.
+        $this->plantFile($tree, '.settings.dist.php', "<?php\n\nreturn [];\n");
 
         [$status, $stdout, $stderr] = $this->runGate([self::SCRIPT, $tree]);
 
         self::assertSame(0, $status, $stdout . $stderr);
-        self::assertStringContainsString('OK: 2 files compile on PHP ', $stdout);
+        self::assertStringContainsString('OK: 3 files compile on PHP ', $stdout);
     }
 
     #[Test]

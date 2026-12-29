@@ -14,8 +14,8 @@ use Pulsar\Console\Output\BufferedOutput;
 
 require_once __DIR__ . '/../../vendor/autoload.php';
 
-/** What is no part of the package, or holds files that are wrong on purpose. */
-const LEFT_OUT = ['.git', '.worklog', 'node_modules', 'tests', 'var', 'vendor'];
+/** What is no part of the package, or holds files that are wrong on purpose. So is every hidden folder. */
+const LEFT_OUT = ['node_modules', 'tests', 'var', 'vendor'];
 
 /** Files for one process: their names fit in a command line of Windows. */
 const FILES_AT_A_TIME = 150;
@@ -27,7 +27,9 @@ function phpFilesIn(string $directory): Generator
 {
     $files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
         new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
-        static fn(SplFileInfo $file): bool => !in_array($file->getFilename(), LEFT_OUT, true) && !$file->isLink(),
+        static fn(SplFileInfo $file): bool => !$file->isLink()
+            && !in_array($file->getFilename(), LEFT_OUT, true)
+            && !($file->isDir() && str_starts_with($file->getFilename(), '.')),
     ));
 
     foreach ($files as $file) {
