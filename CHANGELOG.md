@@ -11,6 +11,10 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - CMS content, comments and forum posts are cleaned alike on every libxml release. From libxml 2.14 on, the text came out inside a `<div>` with a comment before it, and the text of an `<iframe>` was lost.
 
+### Security
+
+- Composer installs `league/commonmark` 2.12 or later. The releases before it have published advisories, and an application that keeps an older lock is told at its next update.
+
 ### Removed
 
 - Qodana, with its workflow and its configuration. PHPStan at its highest level and Psalm at level 1 stay the reference.
