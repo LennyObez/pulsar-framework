@@ -180,8 +180,8 @@ interface DialectInterface
     /**
      * Whether an index column accepts `NULLS FIRST` or `NULLS LAST`.
      *
-     * PostgreSQL and SQLite do; MySQL has no such clause and no way to say it otherwise,
-     * so an index that depends on where its NULLs sit cannot be expressed there. The cost
+     * PostgreSQL does. MySQL has no such clause, and SQLite takes it in `ORDER BY` only:
+     * both keep NULLs where the smallest value would stand, last under `DESC`. The cost
      * of the difference is a scan direction, never a wrong row — but a caller ordering a
      * nullable column deliberately is entitled to know which engines honoured it.
      *

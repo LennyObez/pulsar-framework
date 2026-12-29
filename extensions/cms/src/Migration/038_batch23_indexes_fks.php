@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Pulsar\Database\ConnectionInterface;
 use Pulsar\Database\Driver;
 use Pulsar\Database\Migration\MigrationInterface;
+use Pulsar\Database\Schema\IndexColumn;
 use Pulsar\Database\Schema\IndexOperations;
 
 /**
@@ -181,6 +182,9 @@ return new class implements MigrationInterface {
         ],
     ];
 
+    /** Columns of 2,000 characters, more than MySQL holds in a key. */
+    private const array LONG_TEXTS = ['path', 'from_path'];
+
     /**
      * Foreign keys this migration owns: constraint name to table, column and referenced
      * table. Referenced column is `id` throughout.
@@ -203,7 +207,12 @@ return new class implements MigrationInterface {
             $indexes->ensure(
                 $index['table'],
                 $index['name'],
-                $partial ? $index['columns'] : $index['unfiltered'],
+                array_map(
+                    static fn(string $column): string|IndexColumn => in_array($column, self::LONG_TEXTS, true)
+                        ? IndexColumn::long($column)
+                        : $column,
+                    $partial ? $index['columns'] : $index['unfiltered'],
+                ),
                 where: $index['where'],
             );
         }

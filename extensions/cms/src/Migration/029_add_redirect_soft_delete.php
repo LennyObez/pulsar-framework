@@ -12,9 +12,9 @@ return new class implements MigrationInterface {
     {
         $indexes = new IndexOperations($connection);
 
-        $connection->execute(<<<'SQL'
-            ALTER TABLE cms_redirects ADD COLUMN deleted_at TEXT DEFAULT NULL
-            SQL);
+        // MySQL has no index on the whole of a TEXT.
+        $type = $connection->driver() === Driver::MySQL ? 'DATETIME' : 'TEXT';
+        $connection->execute("ALTER TABLE cms_redirects ADD COLUMN deleted_at $type DEFAULT NULL");
 
         $indexes->ensure('cms_redirects', 'idx_cms_redirects_deleted_at', ['deleted_at']);
     }

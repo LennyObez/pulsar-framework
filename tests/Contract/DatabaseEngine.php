@@ -86,10 +86,12 @@ final class DatabaseEngine
     /**
      * Open a connection, or fail loudly.
      *
+     * @param string|null $database A database of its own, for a test that must not meet the tables of the others
+     *
      * @throws RuntimeException If the engine is configured but cannot be reached — the
      *                          case that must never be mistaken for absence.
      */
-    public static function connect(Driver $driver): ConnectionInterface
+    public static function connect(Driver $driver, ?string $database = null): ConnectionInterface
     {
         if ($driver === Driver::SQLite) {
             return new PdoConnection('contract', $driver, 'sqlite::memory:', null, null);
@@ -107,7 +109,7 @@ final class DatabaseEngine
             $driver->buildDsn(
                 $host,
                 (int) (self::value($driver, 'PORT') ?? (string) $driver->defaultPort()),
-                self::value($driver, 'DATABASE') ?? 'pulsar_test',
+                $database ?? self::value($driver, 'DATABASE') ?? 'pulsar_test',
             ),
             self::value($driver, 'USERNAME'),
             self::value($driver, 'PASSWORD'),

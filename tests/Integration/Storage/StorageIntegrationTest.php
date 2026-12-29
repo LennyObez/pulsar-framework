@@ -15,13 +15,14 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
 
+use function bin2hex;
 use function is_dir;
 use function mkdir;
+use function random_bytes;
 use function rmdir;
 use function str_replace;
 use function strlen;
 use function sys_get_temp_dir;
-use function uniqid;
 
 use const DIRECTORY_SEPARATOR;
 
@@ -33,7 +34,7 @@ final class StorageIntegrationTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->basePath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pulsar_storage_test_' . uniqid();
+        $this->basePath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pulsar_storage_test_' . bin2hex(random_bytes(8));
         mkdir($this->basePath, 0o755, true);
         $this->storage = new LocalStorageAdapter($this->basePath);
     }

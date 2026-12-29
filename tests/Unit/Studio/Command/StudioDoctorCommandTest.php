@@ -17,12 +17,13 @@ use Pulsar\Extension\Studio\Config\StudioRetentionConfig;
 use Pulsar\Extension\Studio\Config\StudioSecurityConfig;
 use Pulsar\Extension\Studio\Config\StudioServerConfig;
 
+use function bin2hex;
 use function extension_loaded;
 use function file_put_contents;
 use function json_decode;
 use function mkdir;
+use function random_bytes;
 use function sys_get_temp_dir;
-use function uniqid;
 
 use const JSON_THROW_ON_ERROR;
 
@@ -33,7 +34,7 @@ final class StudioDoctorCommandTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pulsar_studio_test_' . uniqid();
+        $this->tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pulsar_studio_test_' . bin2hex(random_bytes(8));
         mkdir($this->tmpDir, 0o777, true);
     }
 

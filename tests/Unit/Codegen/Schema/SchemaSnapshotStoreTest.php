@@ -13,9 +13,11 @@ use Pulsar\Codegen\Schema\SchemaSnapshot;
 use Pulsar\Codegen\Schema\SchemaSnapshotStore;
 
 use function assert;
+use function bin2hex;
 use function file_exists;
 use function file_get_contents;
 use function json_decode;
+use function random_bytes;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
@@ -156,7 +158,7 @@ final class SchemaSnapshotStoreTest extends TestCase
     #[Test]
     public function saveCreatesDirectoryIfNeeded(): void
     {
-        $dir = sys_get_temp_dir() . '/pulsar_test_' . uniqid();
+        $dir = sys_get_temp_dir() . '/pulsar_test_' . bin2hex(random_bytes(8));
         $path = $dir . '/nested/snapshot.json';
         $store = new SchemaSnapshotStore($path);
 

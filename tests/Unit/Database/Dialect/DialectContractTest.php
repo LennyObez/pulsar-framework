@@ -17,6 +17,7 @@ use Pulsar\Database\Dialect\SqliteDialect;
 use Pulsar\Database\Driver;
 use Pulsar\Database\DriverVariant;
 use Pulsar\Database\LockMode;
+use Pulsar\Database\Schema\IndexColumn;
 
 /**
  * The properties every dialect must hold, and the ones where they must differ.
@@ -157,6 +158,31 @@ final class DialectContractTest extends TestCase
             'CREATE UNIQUE INDEX IF NOT EXISTS "idx_a" ON "t" ("a")',
             $sqlite->compileCreateIndex('idx_a', 't', ['a'], unique: true, ifNotExists: true),
         );
+    }
+
+    /**
+     * What a unique index is made of when a value may be missing and a text may be longer than a key of MySQL, then what
+     * another index keeps of that text.
+     *
+     * @return iterable<string, array{DialectInterface, string, string}>
+     */
+    public static function keysOfMissingAndLongValues(): iterable
+    {
+        yield 'mysql' => [new MySqlDialect(), "(COALESCE(`tenant`, 'no \\\\ one''s')), (SHA2(`path`, 256))", '`path`(255)'];
+        yield 'mariadb' => [new MariaDbDialect(), '`tenant`, `path`', '`path`(255)'];
+        yield 'postgresql' => [new PostgreSqlDialect(), "(COALESCE(\"tenant\", 'no \\ one''s')), \"path\"", '"path"'];
+        yield 'sqlite' => [new SqliteDialect(), "(COALESCE(\"tenant\", 'no \\ one''s')), \"path\"", '"path"'];
+    }
+
+    #[Test]
+    #[DataProvider('keysOfMissingAndLongValues')]
+    public function aKeyCoversAMissingValueAndALongText(DialectInterface $dialect, string $unique, string $plain): void
+    {
+        $columns = [IndexColumn::nullAs('tenant', "no \\ one's"), IndexColumn::long('path')];
+        $index = $dialect->quoteIdentifier('i') . ' ON ' . $dialect->quoteIdentifier('t');
+
+        self::assertSame("CREATE UNIQUE INDEX $index ($unique)", $dialect->compileCreateIndex('i', 't', $columns, unique: true));
+        self::assertSame("CREATE INDEX $index ($plain)", $dialect->compileCreateIndex('i', 't', [$columns[1]]));
     }
 
     /**

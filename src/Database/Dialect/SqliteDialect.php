@@ -82,13 +82,12 @@ final readonly class SqliteDialect extends AbstractDialect
     }
 
     /**
-     * Since 3.30.0. SQLite otherwise sorts NULLs first in both directions, so a caller
-     * that wants them last has no other way to say so.
+     * SQLite has the clause for `ORDER BY` and refuses it in an index.
      */
     #[Override]
     public function supportsNullsOrdering(): bool
     {
-        return true;
+        return false;
     }
 
     /**

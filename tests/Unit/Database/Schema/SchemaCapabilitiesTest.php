@@ -56,6 +56,19 @@ final class SchemaCapabilitiesTest extends TestCase
     }
 
     /**
+     * {@see \Pulsar\Tests\Contract\ShippedMigrationsContractTest} is where both meet a server.
+     */
+    #[Test]
+    public function onlyMySqlIndexesItsForeignKeysAndChecksNoneOfTheirColumns(): void
+    {
+        foreach (Driver::cases() as $driver) {
+            $capabilities = new SchemaCapabilities($driver);
+            self::assertSame($driver === Driver::MySQL, $capabilities->indexesForeignKeys());
+            self::assertSame($driver !== Driver::MySQL, $capabilities->supportsCheckOnForeignKey());
+        }
+    }
+
+    /**
      * The engine is asked for directly, never reconstructed from what it can do.
      *
      * Capability answers are not a driver encoding. The admin schema pages used to derive

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Pulsar\Database\ConnectionInterface;
-use Pulsar\Database\Driver;
 use Pulsar\Database\Migration\MigrationInterface;
+use Pulsar\Database\Schema\IndexColumn;
 use Pulsar\Database\Schema\IndexOperations;
 use Pulsar\Extension\Cms\Migration\CmsDdl;
 
@@ -43,21 +43,12 @@ return new class implements MigrationInterface {
             )
             SQL, $driver));
 
-        // Expression index: PostgreSQL + SQLite support it; MySQL fallback
-        if ($driver === Driver::MySQL) {
-            $connection->execute(<<<'SQL'
-                CREATE UNIQUE INDEX uq_plugin_slug_tenant
-                    ON cms_installed_plugins (slug, tenant_id)
-                SQL);
-        } else {
-            $connection->execute(<<<'SQL'
-                CREATE UNIQUE INDEX IF NOT EXISTS uq_plugin_slug_tenant
-                    ON cms_installed_plugins (
-                        slug,
-                        COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000')
-                    )
-                SQL);
-        }
+        $indexes->ensure(
+            'cms_installed_plugins',
+            'uq_plugin_slug_tenant',
+            ['slug', IndexColumn::nullAs('tenant_id', '00000000-0000-0000-0000-000000000000')],
+            unique: true,
+        );
 
         // An engine without partial indexes cannot filter on `is_enabled` and `deleted_at`,
         // so it has to carry them in the key instead.

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Pulsar\Database\ConnectionInterface;
-use Pulsar\Database\Driver;
 use Pulsar\Database\Migration\MigrationInterface;
+use Pulsar\Database\Schema\IndexColumn;
 use Pulsar\Database\Schema\IndexOperations;
 use Pulsar\Extension\Cms\Migration\CmsDdl;
 
@@ -32,25 +32,16 @@ return new class implements MigrationInterface {
             )
             SQL, $driver));
 
-        // Expression index with COALESCE: PostgreSQL + SQLite support it;
-        // MySQL fallback uses a standard composite index
-        if ($driver === Driver::MySQL) {
-            $indexes->ensure(
-                'cms_redirects',
-                'uq_redirect_from_locale_tenant',
-                ['from_path', 'locale', 'tenant_id'],
-                unique: true,
-            );
-        } else {
-            $connection->execute(<<<'SQL'
-                CREATE UNIQUE INDEX IF NOT EXISTS uq_redirect_from_locale_tenant
-                    ON cms_redirects (
-                        from_path,
-                        COALESCE(locale, ''),
-                        COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000')
-                    )
-                SQL);
-        }
+        $indexes->ensure(
+            'cms_redirects',
+            'uq_redirect_from_locale_tenant',
+            [
+                IndexColumn::long('from_path'),
+                IndexColumn::nullAs('locale', ''),
+                IndexColumn::nullAs('tenant_id', '00000000-0000-0000-0000-000000000000'),
+            ],
+            unique: true,
+        );
     }
 
     public function down(ConnectionInterface $connection): void

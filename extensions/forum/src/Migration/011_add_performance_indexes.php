@@ -8,26 +8,11 @@ use Pulsar\Database\Schema\IndexColumn;
 use Pulsar\Database\Schema\IndexOperations;
 
 /**
- * Performance indexes for the forum tables.
+ * Performance indexes for the forum tables, stated once for every engine.
  *
- * ## Why one list replaced three
- *
- * These fifteen indexes were written once per engine, and the copies had drifted far
- * enough apart to be different indexes. PostgreSQL's were ordered with care —
- * `(category_id, is_pinned DESC, last_activity_at DESC NULLS LAST)`, which is exactly the
- * shape a "hot threads first" listing reads — while SQLite's dropped every direction and
- * MySQL's dropped the soft-delete predicates as well. `idx_threads_author` indexed
- * `(author_id, created_at DESC)` on one engine and `(author_id)` on the other two.
- *
- * None of that was a capability difference. SQLite has had `DESC` since forever and
- * `NULLS LAST` since 3.30, so its copy was not degraded to fit the engine — it was simply
- * the less considered one, and nothing compared them. Stating the intended shape once
- * gives every engine the ordering that was only ever written down for one.
- *
- * What still differs is what the engines genuinely cannot do: MySQL has no partial index
- * and no `NULLS` clause, so it gets the same keys over every row. Wider than asked for,
- * chosen differently by the planner, never a wrong answer — and the dialect is what
- * decides that, not this file.
+ * The dialect leaves out what its engine cannot do. MySQL has no partial index and gets the
+ * same keys over every row: wider than asked for, and never a wrong answer. Only PostgreSQL
+ * takes `NULLS LAST` in an index, and the others keep NULLs last under `DESC` by themselves.
  */
 return new class implements MigrationInterface {
     public function up(ConnectionInterface $connection): void

@@ -93,6 +93,10 @@ Migrations are applied in ascending version order. Do not mix timestamp and sequ
 
 Sequential versions are prefixed with a qualifier derived from the **name of the source that ships them** (`a3f2_00000000000001`), which is what keeps CMS `001_` and Forum `001_` from colliding. The names are `project`, `core:<Module>` and `ext:<extension>`. Timestamp versions take no prefix and are assumed globally unique — two directories offering the same timestamp stops the run rather than picking a winner.
 
+### The table of the accounts
+
+The accounts belong to your application. `pulsar/cms`, `pulsar/devices` and `pulsar/feedback` refer to them, so that what they keep for an account goes with it: they expect a table named `auth_users` whose key is `id VARCHAR(36)`. Without it, PostgreSQL and MySQL refuse their migrations. The versions decide the order of a run, whichever source they come from: on a new database, apply your own migrations before you enable these extensions.
+
 ### A version belongs to the migration, not to the checkout
 
 The qualifier is a hash of that name and of nothing else, so the same migration has the same version on a laptop, in CI and on every deploy host.

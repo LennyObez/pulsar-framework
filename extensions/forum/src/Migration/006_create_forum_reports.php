@@ -62,9 +62,11 @@ return new class implements MigrationInterface {
             ['status', IndexColumn::desc('created_at')],
         );
 
-        // Unified view used by ForumReportResource for admin panel listing
+        // Unified view used by ForumReportResource for admin panel listing. The engines agree neither on
+        // "if not exists" nor on "or replace".
+        $connection->execute('DROP VIEW IF EXISTS forum_reports');
         $connection->execute(<<<'SQL'
-            CREATE VIEW IF NOT EXISTS forum_reports AS
+            CREATE VIEW forum_reports AS
             SELECT id, tenant_id, 'thread' AS target_type, thread_id AS target_id,
                    reporter_id, reason, status, reviewed_by AS moderator_id,
                    resolution_note AS moderator_note, updated_at AS reviewed_at, created_at

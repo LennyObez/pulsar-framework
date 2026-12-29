@@ -44,13 +44,12 @@ return new class implements MigrationInterface {
             )
             SQL, $driver));
 
-        // Keyed on an expression, which IndexOperations has no way to express — its columns
-        // are quoted as identifiers. Still unrunnable on MySQL, which rejects `IF NOT EXISTS`
-        // here and wants a functional key part in parentheses of its own besides.
-        $connection->execute(<<<'SQL'
-            CREATE UNIQUE INDEX IF NOT EXISTS uq_thread_slug_tenant
-                ON forum_threads (slug, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000'))
-            SQL);
+        $indexes->ensure(
+            'forum_threads',
+            'uq_thread_slug_tenant',
+            ['slug', IndexColumn::nullAs('tenant_id', '00000000-0000-0000-0000-000000000000')],
+            unique: true,
+        );
 
         $indexes->ensure(
             'forum_threads',

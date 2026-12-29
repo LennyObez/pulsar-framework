@@ -142,7 +142,7 @@ final class CreateUserDevicesMigrationTest extends TestCase
         self::assertStringContainsString('CREATE TABLE', $executedSql);
         self::assertStringContainsString('user_devices', $executedSql);
         self::assertStringContainsString('ENGINE=InnoDB', $executedSql);
-        self::assertStringContainsString('utf8mb4', $executedSql);
+        self::assertStringNotContainsString('COLLATE', $executedSql, 'a collation of its own could not refer to the accounts');
     }
 
     #[Test]

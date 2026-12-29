@@ -8,9 +8,11 @@ use Override;
 use Pulsar\Api\Api;
 use Pulsar\Database\Driver;
 use Pulsar\Database\LockMode;
+use Pulsar\Database\Schema\IndexColumn;
 
 use function implode;
 use function sprintf;
+use function str_replace;
 
 /**
  * MySQL.
@@ -106,6 +108,35 @@ readonly class MySqlDialect extends AbstractDialect
             $ifNotExists && $this->supportsIndexIfNotExists(),
             $this->supportsPartialIndexes() ? $where : null,
         );
+    }
+
+    /**
+     * A key holds 3,072 bytes: of a longer text, it keeps the beginning.
+     */
+    #[Override]
+    protected function compileIndexColumn(IndexColumn $column): string
+    {
+        return $column->isLong
+            ? $this->quoteIdentifier($column->name) . '(255)'
+            : parent::compileIndexColumn($column);
+    }
+
+    /**
+     * The beginning does not tell two texts apart; their digests do.
+     */
+    #[Override]
+    protected function compileLongKey(string $name): string
+    {
+        return sprintf('(SHA2(%s, 256))', $this->quoteIdentifier($name));
+    }
+
+    /**
+     * A backslash is an escape in the texts of MySQL, and in those of no other engine.
+     */
+    #[Override]
+    protected function quoteText(string $text): string
+    {
+        return parent::quoteText(str_replace('\\', '\\\\', $text));
     }
 
     /**

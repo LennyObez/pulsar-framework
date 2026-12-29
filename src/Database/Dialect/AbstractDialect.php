@@ -12,6 +12,7 @@ use Pulsar\Database\SqlIdentifier;
 
 use function implode;
 use function sprintf;
+use function str_replace;
 
 /**
  * The parts of a dialect that every supported engine happens to agree on.
@@ -74,9 +75,11 @@ abstract readonly class AbstractDialect implements DialectInterface
         $quoted = [];
 
         foreach ($columns as $column) {
-            $quoted[] = $column instanceof IndexColumn
-                ? $this->compileIndexColumn($column)
-                : $this->quoteIdentifier($column);
+            $quoted[] = match (true) {
+                !$column instanceof IndexColumn => $this->quoteIdentifier($column),
+                $unique && $column->isLong => $this->compileLongKey($column->name),
+                default => $this->compileIndexColumn($column),
+            };
         }
 
         return sprintf(
@@ -97,11 +100,17 @@ abstract readonly class AbstractDialect implements DialectInterface
      * identifier. `NULLS FIRST|LAST` is emitted only where the engine has it, and only
      * when the caller asked: left unset it means "whatever this engine does by default",
      * which is not the same as either answer — PostgreSQL puts NULLs first under `DESC`
-     * and last under `ASC`, SQLite first under both.
+     * and last under `ASC`, MySQL and SQLite the other way round.
+     *
+     * An expression stands in parentheses of its own: MySQL asks for them, and the others take them.
      */
     protected function compileIndexColumn(IndexColumn $column): string
     {
         $sql = $this->quoteIdentifier($column->name);
+
+        if ($column->nullAs !== null) {
+            $sql = sprintf('(COALESCE(%s, %s))', $sql, $this->quoteText($column->nullAs));
+        }
 
         if ($column->descending) {
             $sql .= ' DESC';
@@ -112,6 +121,22 @@ abstract readonly class AbstractDialect implements DialectInterface
         }
 
         return $sql;
+    }
+
+    /**
+     * How a unique index compares a text of any length: whole, unless the engine cannot hold it in a key.
+     */
+    protected function compileLongKey(string $name): string
+    {
+        return $this->quoteIdentifier($name);
+    }
+
+    /**
+     * A text written into a definition, which takes no parameter.
+     */
+    protected function quoteText(string $text): string
+    {
+        return "'" . str_replace("'", "''", $text) . "'";
     }
 
     /**
