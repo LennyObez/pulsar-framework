@@ -10,9 +10,10 @@ use Pulsar\Config\Exception\ConfigException;
 use RuntimeException;
 
 use function extension_loaded;
+use function hash;
 use function hash_equals;
 use function hash_hmac;
-use function md5;
+use function hexdec;
 use function shmop_delete;
 use function shmop_open;
 use function shmop_read;
@@ -338,7 +339,6 @@ final class SharedMemoryConfigStore
             return;
         }
 
-        /** @psalm-suppress UnusedFunctionCall */
         shmop_delete($shm);
     }
 
@@ -363,7 +363,7 @@ final class SharedMemoryConfigStore
     private function generateKey(string $projectId): int
     {
         // Use a hash-based approach for portability (ftok requires a real file)
-        $hash = md5($projectId);
+        $hash = hash('xxh3', $projectId);
 
         // Take first 7 hex chars (28 bits) to stay within positive int range on 32-bit
         $key = (int) hexdec(substr($hash, 0, 7));

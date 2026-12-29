@@ -77,7 +77,7 @@ final readonly class CommentApiController
     private static function serialize(Comment $comment): array
     {
         $gravatarHash = $comment->guestEmail !== null
-            ? hash('md5', strtolower(trim($comment->guestEmail)))
+            ? hash('sha256', strtolower(trim($comment->guestEmail)))
             : null;
 
         return [

@@ -116,17 +116,13 @@ final class HandshakeValidatorTest extends TestCase
         self::assertStringContainsString('Key', $result->rejectionReason);
     }
 
+    /**
+     * The key and the answer that RFC 6455 gives as its example (1.3): what a browser compares.
+     */
     #[Test]
-    public function computeAcceptKeyFollowsRfc6455Algorithm(): void
+    public function theAnswerIsTheOneOfTheStandard(): void
     {
-        // Verify the algorithm: SHA-1(key + GUID) → base64
-        $clientKey = 'dGhlIHNhbXBsZSBub25jZQ==';
-        $guid = '258EAFA5-E914-47DA-95CA-5AB5DC11D700';
-        $expected = base64_encode(sha1($clientKey . $guid, true));
-
-        $acceptKey = $this->validator->computeAcceptKey($clientKey);
-
-        self::assertSame($expected, $acceptKey);
+        self::assertSame('s3pPLMBiTxaQ9kYGzzhZRbK+xOo=', $this->validator->computeAcceptKey('dGhlIHNhbXBsZSBub25jZQ=='));
     }
 
     #[Test]

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Pulsar\WebSocket\Internal;
 
 use Pulsar\Api\Internal;
+use Pulsar\Support\ProtocolDigest;
 
 use function base64_encode;
-use function sha1;
 use function str_contains;
 use function strtolower;
 use function trim;
@@ -21,7 +21,7 @@ final readonly class HandshakeValidator
     /**
      * The WebSocket magic GUID used in the handshake (RFC 6455 Section 4.2.2).
      */
-    private const string WEBSOCKET_GUID = '258EAFA5-E914-47DA-95CA-5AB5DC11D700';
+    private const string WEBSOCKET_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
     /**
      * Validate an HTTP upgrade request for WebSocket.
@@ -69,7 +69,7 @@ final readonly class HandshakeValidator
      */
     public function computeAcceptKey(string $clientKey): string
     {
-        return base64_encode(sha1($clientKey . self::WEBSOCKET_GUID, true));
+        return base64_encode(ProtocolDigest::sha1($clientKey . self::WEBSOCKET_GUID));
     }
 
     /**

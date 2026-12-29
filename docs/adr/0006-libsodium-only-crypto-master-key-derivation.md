@@ -86,6 +86,7 @@ The `MasterKey` class manages derivation. Context strings must be exactly 8 byte
 **Exceptions to the libsodium-only policy:**
 
 - **TOTP verification** uses `hash_hmac('sha1', ...)` per RFC 6238, which mandates SHA-1 HMAC
+- **SHA-1 that a protocol lays down** is computed in one place, `Pulsar\Support\ProtocolDigest`: the accept key of a WebSocket (RFC 6455) and the certificate identifiers of OCSP (RFC 6960). Neither relies on collisions being hard to find. The PHPStan rule `ForbidBrokenHashRule` and Psalm's `WeakHash` report MD5 and SHA-1 everywhere else
 - **Password hashing** uses PHP's native `password_hash()` with `PASSWORD_ARGON2ID` rather than `sodium_crypto_pwhash_str()`
 - **FIPS 140-2 compatible cipher suite.** `AesGcmCipherSuite` uses `sodium_crypto_aead_aes256gcm_encrypt` / `sodium_crypto_aead_aes256gcm_decrypt` (libsodium's native AES-256-GCM with hardware AES-NI acceleration). This is FIPS-approved AES-256-GCM while remaining within the libsodium-only policy -- no ADR exception required for the primary path. Full FIPS 140-2/140-3 compliance requires deploying PHP with a NIST-validated crypto provider (e.g., OpenSSL 3.x FIPS module).
 

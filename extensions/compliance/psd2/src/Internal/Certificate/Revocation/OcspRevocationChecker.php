@@ -13,6 +13,7 @@ use Pulsar\Extension\Psd2\Internal\Certificate\Asn1\DerEncoder;
 use Pulsar\Extension\Psd2\Internal\Certificate\Asn1\DerNode;
 use Pulsar\Extension\Psd2\Internal\Certificate\CertificateFields;
 use Pulsar\Http\Client\HttpClientInterface;
+use Pulsar\Support\ProtocolDigest;
 use Throwable;
 
 use function base64_encode;
@@ -23,7 +24,6 @@ use function openssl_verify;
 use function openssl_x509_verify;
 use function ord;
 use function random_bytes;
-use function sha1;
 use function substr;
 use function time;
 
@@ -116,7 +116,7 @@ final readonly class OcspRevocationChecker implements RevocationCheckerInterface
     {
         $certId = DerEncoder::sequence(
             DerEncoder::algorithmIdentifier(self::OID_SHA1),
-            DerEncoder::octetString(sha1($leaf->issuerNameDer(), true)),
+            DerEncoder::octetString(ProtocolDigest::sha1($leaf->issuerNameDer())),
             DerEncoder::octetString($issuer->subjectPublicKeyHash()),
             DerEncoder::integerFromBytes($leaf->serialNumberBytes()),
         );
@@ -386,7 +386,7 @@ final readonly class OcspRevocationChecker implements RevocationCheckerInterface
             return RevocationStatus::Unknown;
         }
 
-        $expectedNameHash = sha1($leaf->issuerNameDer(), true);
+        $expectedNameHash = ProtocolDigest::sha1($leaf->issuerNameDer());
         $expectedKeyHash = $issuer->subjectPublicKeyHash();
         $expectedSerial = $leaf->serialNumberBytes();
 

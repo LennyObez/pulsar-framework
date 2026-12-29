@@ -7,12 +7,12 @@ namespace Pulsar\Extension\Psd2\Internal\Certificate;
 use Pulsar\Api\Internal;
 use Pulsar\Extension\Psd2\Internal\Certificate\Asn1\DerDecoder;
 use Pulsar\Extension\Psd2\Internal\Certificate\Asn1\DerNode;
+use Pulsar\Support\ProtocolDigest;
 use Throwable;
 
 use function base64_decode;
 use function is_string;
 use function preg_replace;
-use function sha1;
 use function substr;
 
 /**
@@ -90,7 +90,7 @@ final readonly class CertificateFields
         }
 
         // BIT STRING content = <unused-bits octet> || key bytes.
-        return sha1(substr($bitString->content, 1), true);
+        return ProtocolDigest::sha1(substr($bitString->content, 1));
     }
 
     /** The OCSP responder URL from the Authority Information Access extension, or null. */

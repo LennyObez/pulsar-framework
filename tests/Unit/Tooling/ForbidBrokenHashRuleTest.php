@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Pulsar\PHPStan\Rules\ForbidBrokenHashRule;
 use Pulsar\Tests\Support\Gates\GuardsGate;
 
+use function array_keys;
 use function file_get_contents;
 use function sprintf;
 use function strlen;
@@ -98,10 +99,15 @@ final class ForbidBrokenHashRuleTest extends RuleTestCase
         $this->analyse([self::FIXTURE_ROOT . '/app/Approved.php'], []);
     }
 
+    /**
+     * One file computes what the protocols lay down, so every other call site is reported, its callers included.
+     */
     #[Test]
-    public function acceptsThePathsAnExternalStandardBinds(): void
+    public function acceptsTheOnePathThatAnExternalStandardBinds(): void
     {
-        $this->analyse([self::FIXTURE_ROOT . '/src/WebSocket/Handshake.php'], []);
+        self::assertSame(['src/Support/ProtocolDigest.php'], array_keys(ForbidBrokenHashRule::EXEMPT_PATHS));
+
+        $this->analyse([self::FIXTURE_ROOT . '/src/Support/ProtocolDigest.php'], []);
     }
 
     #[Test]

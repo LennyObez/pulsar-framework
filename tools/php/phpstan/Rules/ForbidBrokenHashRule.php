@@ -118,16 +118,9 @@ final class ForbidBrokenHashRule implements Rule
      * @var array<string, string>
      */
     public const array EXEMPT_PATHS = [
-        'src/WebSocket/' => 'RFC 6455 section 1.3 defines Sec-WebSocket-Accept as '
-            . 'base64(SHA-1(client key . GUID)); any other digest fails every browser handshake.',
-        'src/Config/SharedMemoryConfigStore.php' => 'Derives the SysV shared-memory segment key that '
-            . 'ftok() would otherwise take from an inode. The digest names a segment; nothing verifies it.',
-        'extensions/compliance/psd2/src/Internal/Certificate/' => 'RFC 5280 section 4.2.1.2 '
-            . '(SubjectKeyIdentifier) and RFC 6960 section 4.1.1 (CertID issuerNameHash) are SHA-1 over DER '
-            . 'by definition, and the digests are compared against values minted by external CAs.',
-        'extensions/cms/src/Http/Controller/Api/CommentApiController.php' => "Gravatar's published URL "
-            . 'scheme addresses avatars by the MD5 of the lowercased e-mail. The digest is a third-party '
-            . 'resource identifier and guards nothing.',
+        'src/Support/ProtocolDigest.php' => 'RFC 6455 section 1.3 defines Sec-WebSocket-Accept as '
+            . 'base64(SHA-1(client key . GUID)), and RFC 6960 section 4.1.1 the issuerNameHash and '
+            . 'issuerKeyHash of a CertID as SHA-1 over DER: the other end compares them with its own.',
     ];
 
     /**
