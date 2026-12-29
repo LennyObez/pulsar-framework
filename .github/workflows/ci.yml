@@ -537,8 +537,17 @@ jobs:
       #
       # A part writes to a file, not to this step: a program that a test left behind
       # would hold the output open, and the step would last as long as the program.
+      #
+      # The parts and what they start share a bound on memory and processes. Without it
+      # one test that takes everything stops the machine, and the log is lost with it.
       - name: Run this machine's parts with line coverage
         run: |
+          sudo mkdir /sys/fs/cgroup/coverage
+          echo 12G | sudo tee /sys/fs/cgroup/coverage/memory.max
+          echo 0 | sudo tee /sys/fs/cgroup/coverage/memory.swap.max
+          echo 2000 | sudo tee /sys/fs/cgroup/coverage/pids.max
+          echo $$ | sudo tee /sys/fs/cgroup/coverage/cgroup.procs
+
           for part in $(seq "$MACHINE" 4 "$COVERAGE_PARTS"); do
             status=0
             timeout --kill-after=30 900 php -d memory_limit=6G \
