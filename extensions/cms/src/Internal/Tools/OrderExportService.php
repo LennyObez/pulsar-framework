@@ -74,7 +74,7 @@ final readonly class OrderExportService implements OrderExportServiceInterface
             'payment_status',
             'items_count',
             'created_at',
-        ]);
+        ], escape: '');
 
         foreach ($orders as $order) {
             $items = $this->orderItemRepository->findByOrder($order->id);
@@ -92,7 +92,7 @@ final readonly class OrderExportService implements OrderExportServiceInterface
                 $order->paymentStatus->value,
                 count($items),
                 $order->createdAt->format('c'),
-            ]);
+            ], escape: '');
         }
 
         rewind($stream);

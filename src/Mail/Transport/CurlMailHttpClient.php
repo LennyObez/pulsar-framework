@@ -92,10 +92,8 @@ final readonly class CurlMailHttpClient implements MailHttpClientInterface
             throw new RuntimeException('cURL request to mail provider failed: ' . curl_error($handle));
         }
 
-        // CURLINFO_RESPONSE_CODE is always an int; curl_getinfo()'s two-argument
-        // form is typed as mixed because its return depends on the option.
         return new MailHttpResponse(
-            (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE),
+            curl_getinfo($handle, CURLINFO_RESPONSE_CODE),
             is_string($result) ? $result : '',
         );
     }

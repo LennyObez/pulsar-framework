@@ -173,8 +173,6 @@ final readonly class MetadataCompiler
         $isVersion = $versionAttrs !== [];
 
         // Column config (optional if only #[Id] is present)
-        $type = ColumnType::String;
-        $columnName = strtolower($property->getName());
         $nullable = false;
         $insertable = true;
         $updatable = true;
@@ -187,7 +185,7 @@ final readonly class MetadataCompiler
             $nullable = $column->nullable;
             $insertable = $column->insertable;
             $updatable = $column->updatable;
-        } elseif ($isPrimaryKey) {
+        } else {
             $type = ColumnType::Integer;
             $columnName = 'id';
         }

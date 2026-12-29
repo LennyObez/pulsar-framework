@@ -14,10 +14,13 @@ use Pulsar\AI\Streaming\OpenedHttpStream;
 use Pulsar\AI\Streaming\StreamContextTransport;
 
 use function fclose;
+use function fopen;
 use function fwrite;
+use function hrtime;
 use function implode;
 use function iterator_to_array;
-use function microtime;
+use function rewind;
+use function stream_get_meta_data;
 use function stream_socket_pair;
 use function strlen;
 
@@ -56,6 +59,23 @@ final class StreamContextTransportTest extends TestCase
     }
 
     #[Test]
+    public function aStreamThatNeverReportsATimeoutIsReadToItsEnd(): void
+    {
+        $handle = fopen('php://temp', 'r+');
+        self::assertIsResource($handle);
+        fwrite($handle, 'whole body');
+        rewind($handle);
+        self::assertArrayNotHasKey('timed_out', stream_get_meta_data($handle));
+
+        $chunks = iterator_to_array(
+            new StreamContextTransport('fake')->read($handle, 'https://example.test', 5),
+            false,
+        );
+
+        self::assertSame('whole body', implode('', $chunks));
+    }
+
+    #[Test]
     public function eachReadIsCappedSoALargeBodyIsNotBufferedWhole(): void
     {
         [$server, $client] = self::socketPair();
@@ -86,7 +106,7 @@ final class StreamContextTransportTest extends TestCase
         // this read never returns.
 
         $transport = new StreamContextTransport('fake');
-        $started = microtime(true);
+        $started = hrtime(true);
 
         try {
             iterator_to_array($transport->read($client, 'https://example.test', 1), false);
@@ -97,7 +117,7 @@ final class StreamContextTransportTest extends TestCase
             fclose($server);
         }
 
-        $elapsed = microtime(true) - $started;
+        $elapsed = (float) (hrtime(true) - $started) / 1e9;
         self::assertGreaterThanOrEqual(0.5, $elapsed, 'the idle window must actually be waited out');
         self::assertLessThan(10.0, $elapsed, 'and it must not be waited out for very much longer');
     }

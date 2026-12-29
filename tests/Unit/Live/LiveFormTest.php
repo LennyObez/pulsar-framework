@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Pulsar\Tests\Unit\Live;
 
+use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Live\LiveForm;
 
@@ -148,6 +150,20 @@ final class LiveFormTest extends TestCase
         $form->fill(['unknown' => 'value', 'email' => 'a@b.com']);
 
         self::assertSame('a@b.com', $form->email);
+    }
+
+    /**
+     * A name with a slip in it, which only a run can find.
+     */
+    #[Test]
+    #[TestWith(['emial'])]
+    public function aFieldThatTheFormDoesNotDeclareIsAnError(string $field): void
+    {
+        $form = new ConcreteTestForm();
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessageMatches('/ConcreteTestForm has no field "emial" that takes a string here\.$/');
+        $form->{$field} = 'a@b.com';
     }
 
     #[Test]

@@ -13,7 +13,6 @@ use function array_merge;
 use function array_pop;
 use function array_unique;
 use function array_values;
-use function count;
 use function explode;
 use function is_array;
 use function is_int;
@@ -68,24 +67,19 @@ final class Arr
     #[NoDiscard]
     public static function set(array $array, string $key, mixed $value): array
     {
-        $segments = explode('.', $key);
-        /** @var array<string, mixed> $current */
-        $current = &$array;
+        $segments = explode('.', $key, 2);
 
-        foreach ($segments as $i => $segment) {
-            if ($i === count($segments) - 1) {
-                $current[$segment] = $value;
-            } else {
-                if (!isset($current[$segment]) || !is_array($current[$segment])) {
-                    $current[$segment] = [];
-                }
+        if (!isset($segments[1])) {
+            $array[$key] = $value;
 
-                /** @var array<string, mixed> $current */
-                $current = &$current[$segment];
-            }
+            return $array;
         }
 
-        /** @var array<string, mixed> $array */
+        [$head, $rest] = $segments;
+        /** @var array<string, mixed> $nested */
+        $nested = is_array($array[$head] ?? null) ? $array[$head] : [];
+        $array[$head] = self::set($nested, $rest, $value);
+
         return $array;
     }
 

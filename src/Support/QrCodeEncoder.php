@@ -439,8 +439,7 @@ final readonly class QrCodeEncoder
 
         // Interleave data codewords
         $interleaved = [];
-        $lengths = array_map(count(...), $dataBlocks);
-        $maxDataLen = $lengths !== [] ? max($lengths) : 0;
+        $maxDataLen = max(array_map(count(...), $dataBlocks));
 
         for ($i = 0; $i < $maxDataLen; $i++) {
             for ($b = 0; $b < $numBlocks; $b++) {

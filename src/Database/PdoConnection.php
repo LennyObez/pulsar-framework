@@ -199,6 +199,8 @@ final class PdoConnection implements ConnectionInterface
      * `nextval()` or an advisory lock. Those failures still discard the handle, so the
      * NEXT caller reconnects; they simply reach this caller as the failure they were.
      *
+     * @psalm-return PDOStatement<*>
+     *
      * @throws PDOException The original failure when the connection is healthy, or the
      *                      reconnected handle fails too.
      * @throws DatabaseException When the reconnect itself cannot be made.
@@ -440,7 +442,8 @@ final class PdoConnection implements ConnectionInterface
      * Detects Param value objects and uses their declared PDO type
      * (e.g., PDO::PARAM_LOB for binary data) for portable binding.
      *
-     * @param PDOStatement $stmt
+     * @psalm-param PDOStatement<*> $stmt
+     *
      * @param array<string, mixed> $bindings
      */
     private function bindValues(PDOStatement $stmt, array $bindings): void

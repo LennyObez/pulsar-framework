@@ -217,10 +217,6 @@ final readonly class HtmlSanitizer
         }
 
         foreach (iterator_to_array($node->childNodes) as $child) {
-            if (!$child instanceof DOMNode) {
-                continue;
-            }
-
             $this->collectNodes($child, $nodes);
             $nodes[] = $child;
         }
@@ -467,14 +463,8 @@ final readonly class HtmlSanitizer
             $elementAllowedAttrs = $allowlist[$tagName] ?? [];
             $toRemove = [];
 
-            $attributes = $element->attributes;
-
-            if ($attributes === null) {
-                continue;
-            }
-
             /** @var DOMAttr $attr */
-            foreach (iterator_to_array($attributes) as $attr) {
+            foreach (iterator_to_array($element->attributes) as $attr) {
                 $attrNameLower = strtolower($attr->name);
 
                 if (in_array($attrNameLower, $elementAllowedAttrs, true)) {

@@ -231,22 +231,17 @@ final readonly class BlobStorageAdapter implements StorageAdapterInterface
         }
 
         $objects = [];
-        /** @psalm-suppress TypeDoesNotContainType -- SimpleXMLElement dynamic property access */
         $blobs = $doc->Blobs->Blob ?? [];
 
         foreach ($blobs as $blob) {
-            /** @psalm-suppress TypeDoesNotContainType */
             $key = (string) ($blob->Name ?? '');
 
             if ($this->prefix !== '' && str_starts_with($key, trim($this->prefix, '/') . '/')) {
                 $key = substr($key, strlen(trim($this->prefix, '/')) + 1);
             }
 
-            /** @psalm-suppress TypeDoesNotContainType */
             $size = (int) ($blob->Properties->{'Content-Length'} ?? 0);
-            /** @psalm-suppress TypeDoesNotContainType */
             $lastModified = (int) strtotime((string) ($blob->Properties->{'Last-Modified'} ?? '0'));
-            /** @psalm-suppress TypeDoesNotContainType */
             $contentType = (string) ($blob->Properties->{'Content-Type'} ?? '');
 
             $objects[] = new StorageObject(

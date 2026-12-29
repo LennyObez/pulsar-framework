@@ -10,6 +10,7 @@ use Pulsar\Routing\Route;
 use Random\RandomException;
 use SodiumException;
 
+use function array_all;
 use function count;
 use function is_array;
 use function is_string;
@@ -144,19 +145,11 @@ final class RouteCache
             return null;
         }
 
-        foreach ($result->routes as $route) {
-            if (!$route instanceof CachedRoute) {
-                return null;
-            }
-        }
+        // unserialize() checks that these are arrays, never what they hold.
+        $readable = array_all($result->routes, static fn(mixed $route): bool => $route instanceof CachedRoute)
+            && array_all($result->bindings, static fn(mixed $binding): bool => $binding instanceof CachedBinding);
 
-        foreach ($result->bindings as $binding) {
-            if (!$binding instanceof CachedBinding) {
-                return null;
-            }
-        }
-
-        return $result;
+        return $readable ? $result : null;
     }
 
     /**

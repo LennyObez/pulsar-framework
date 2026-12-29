@@ -72,6 +72,7 @@ final class BuildArtifactVerifier
             // needed to authenticate it is unavailable, refuse to boot rather than
             // trust the manifest on its hashes alone (which an attacker rewrites).
             if ($manifest->signature !== null) {
+                /** @var mixed $hmac A binding may resolve to anything. */
                 $hmac = $container->has(HmacInterface::class)
                     ? $container->get(HmacInterface::class)
                     : new HmacService();

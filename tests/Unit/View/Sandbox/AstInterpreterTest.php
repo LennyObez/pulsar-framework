@@ -303,6 +303,20 @@ final class AstInterpreterTest extends TestCase
     }
 
     #[Test]
+    public function looseOperatorsConvertAndStrictOnesDoNot(): void
+    {
+        $interpreter = new AstInterpreter(new SandboxConfig());
+
+        $verdicts = [];
+        foreach (['==', '!=', '===', '!=='] as $operator) {
+            $ast = $this->parser->parse("@if(\$x $operator 42)yes@endif");
+            $verdicts[$operator] = $interpreter->interpret($ast, ['x' => '42']);
+        }
+
+        self::assertSame(['==' => 'yes', '!=' => '', '===' => '', '!==' => 'yes'], $verdicts);
+    }
+
+    #[Test]
     public function resolvesBooleanLiterals(): void
     {
         $interpreter = new AstInterpreter(new SandboxConfig());

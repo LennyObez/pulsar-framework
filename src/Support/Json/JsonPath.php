@@ -375,9 +375,10 @@ final class JsonPath
                     /** @var mixed $val */
                     $val = $item[$field];
 
+                    // All six operators convert alike: "10" in the document equals 10 in the filter.
                     $match = match ($op) {
-                        '==' => $val == $compareValue,
-                        '!=' => $val != $compareValue,
+                        '==' => ($val <=> $compareValue) === 0,
+                        '!=' => ($val <=> $compareValue) !== 0,
                         '<' => $val < $compareValue,
                         '>' => $val > $compareValue,
                         '<=' => $val <= $compareValue,
@@ -424,7 +425,7 @@ final class JsonPath
     private static function compileSlice(string $expr): Closure
     {
         $parts = explode(':', $expr);
-        $start = trim($parts[0] ?? '') !== '' ? (int) $parts[0] : null;
+        $start = trim($parts[0]) !== '' ? (int) $parts[0] : null;
         $end = isset($parts[1]) && trim($parts[1]) !== '' ? (int) $parts[1] : null;
         $step = isset($parts[2]) && trim($parts[2]) !== '' ? (int) $parts[2] : 1;
 

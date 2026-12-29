@@ -102,6 +102,20 @@ final class JsonPathTest extends TestCase
         self::assertSame('Sayings', $result[0]['title']);
     }
 
+    public function testFilterEqualityConvertsNumbersWrittenAsStrings(): void
+    {
+        $document = ['items' => [['n' => 10], ['n' => '10'], ['n' => 10.0], ['n' => 'ten'], ['n' => 11]]];
+
+        self::assertSame(
+            [['n' => 10], ['n' => '10'], ['n' => 10.0]],
+            JsonPath::query($document, '$.items[?(@.n == 10)]'),
+        );
+        self::assertSame(
+            [['n' => 'ten'], ['n' => 11]],
+            JsonPath::query($document, '$.items[?(@.n != 10)]'),
+        );
+    }
+
     public function testFilterInequality(): void
     {
         /** @var list<array<string, mixed>> $result */

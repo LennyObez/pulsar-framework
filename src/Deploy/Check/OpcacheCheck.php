@@ -243,7 +243,6 @@ final readonly class OpcacheCheck implements DeployCheckInterface
         }
 
         // Unix unsafe prefixes
-        /** @psalm-suppress MixedReturnStatement: Psalm 6.x lacks return-type inference for array_find() */
         return array_find(self::UNSAFE_PATH_PREFIXES, static fn(string $prefix): bool => str_starts_with($path, $prefix))
             // Windows unsafe prefixes (case-insensitive)
             ?? array_find(self::UNSAFE_PATH_PREFIXES_WINDOWS, static fn(string $prefix): bool => str_starts_with(strtolower($path), $prefix))

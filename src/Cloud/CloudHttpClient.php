@@ -104,15 +104,11 @@ final readonly class CloudHttpClient implements CloudHttpClientInterface
         $responseBody = curl_exec($ch);
 
         if (curl_errno($ch) !== 0) {
-            // curl_close() is a no-op since PHP 8.0 and is formally deprecated on
-            // PHP 8.5 (the framework's declared target), so calling it emits
-            // E_DEPRECATED on every request -- which lands in the response body
-            // under display_errors=On. The CurlHandle frees itself when $ch goes
-            // out of scope, exactly as CurlMailHttpClient already relies on.
+            // No curl_close(): PHP deprecates it, and the handle frees itself when $ch goes out of scope.
             throw CloudException::connectionFailed('http', curl_error($ch));
         }
 
-        $statusCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $statusCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
         return new CloudHttpResponse(
             statusCode: $statusCode,

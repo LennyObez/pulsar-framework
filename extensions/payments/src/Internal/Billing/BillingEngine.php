@@ -52,9 +52,9 @@ final readonly class BillingEngine
 
         $taxRequest = new TaxCalculationRequest(
             amount: $subscription->amount,
-            countryCode: $billingAddress['country'] ?? '',
-            regionCode: $billingAddress['region'] ?? '',
-            postalCode: $billingAddress['postal_code'] ?? '',
+            countryCode: $billingAddress['country'],
+            regionCode: $billingAddress['region'],
+            postalCode: $billingAddress['postal_code'],
             customerId: $subscription->customerId,
         );
 

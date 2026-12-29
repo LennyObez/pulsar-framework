@@ -223,7 +223,8 @@ final class CacheFake implements CacheDriverInterface
      */
     public function assertEmpty(): void
     {
-        Assert::assertEmpty(
+        Assert::assertCount(
+            0,
             $this->store,
             sprintf(
                 'Expected cache to be empty, but it contains %d key(s): %s',

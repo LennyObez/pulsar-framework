@@ -242,8 +242,8 @@ final readonly class StatsService implements StatsServiceInterface
      */
     private static function percentChange(int|float $previous, int|float $current): float
     {
-        if ($previous == 0) {
-            return $current == 0 ? 0.0 : 100.0;
+        if ((float) $previous === 0.0) {
+            return (float) $current === 0.0 ? 0.0 : 100.0;
         }
 
         return round((($current - $previous) / (float) $previous) * 100, 1);

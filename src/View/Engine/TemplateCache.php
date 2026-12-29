@@ -181,7 +181,7 @@ final readonly class TemplateCache
             // Strip namespace prefix (e.g., "cms::admin.foo" -> "admin.foo")
             if (str_contains($templateName, '::')) {
                 $parts = explode('::', $templateName, 2);
-                $templateName = $parts[1] ?? $parts[0];
+                $templateName = $parts[1];
             }
 
             $safeName = str_replace(['.', '/', '\\'], DIRECTORY_SEPARATOR, $templateName);

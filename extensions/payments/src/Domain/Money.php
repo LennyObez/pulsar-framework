@@ -189,7 +189,7 @@ final readonly class Money
             return (string) $this->amount;
         }
 
-        $divisor = 10 ** $digits;
+        $divisor = (int) (10 ** $digits);
         $whole = intdiv($this->amount, $divisor);
         $fraction = $this->amount % $divisor;
 

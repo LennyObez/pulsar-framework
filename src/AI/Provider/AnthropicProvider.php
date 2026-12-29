@@ -121,6 +121,13 @@ final readonly class AnthropicProvider implements AiClientInterface
             ];
         }
 
+        if ($options->responseFormat === 'json') {
+            $apiMessages[] = [
+                'role' => 'user',
+                'content' => 'Respond with valid JSON only. No markdown, no explanation.',
+            ];
+        }
+
         $payload = array_filter([
             'model' => $model,
             'max_tokens' => $options->maxTokens ?? 1024,
@@ -138,13 +145,6 @@ final readonly class AnthropicProvider implements AiClientInterface
                 ],
                 $options->tools,
             );
-        }
-
-        if ($options->responseFormat === 'json') {
-            $payload['messages'][] = [
-                'role' => 'user',
-                'content' => 'Respond with valid JSON only. No markdown, no explanation.',
-            ];
         }
 
         return $payload;

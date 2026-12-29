@@ -82,9 +82,7 @@ final readonly class DeployConfig implements ReportsUnknownKeys
      */
     public function isCheckEnabled(string $name): bool
     {
-        $config = $this->checks[$name] ?? ['enabled' => true];
-
-        return $config['enabled'] ?? true;
+        return $this->checks[$name]['enabled'] ?? true;
     }
 
     /**

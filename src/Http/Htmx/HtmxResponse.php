@@ -22,7 +22,6 @@ use const JSON_UNESCAPED_UNICODE;
  * Sets the response headers consumed by the px-* client runtime
  * to control swapping, retargeting, history, and event triggers.
  *
- * @psalm-suppress MoreSpecificReturnType, LessSpecificReturnStatement: Psalm does not yet infer clone() return type
  * @api
  */
 #[Api(since: '1.0.0')]

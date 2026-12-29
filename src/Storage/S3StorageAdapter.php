@@ -203,19 +203,14 @@ final class S3StorageAdapter implements StorageAdapterInterface
         /** @phpstan-ignore argument.type (cURL option array types are overly strict in PHPStan stubs) */
         curl_setopt_array($ch, $options);
 
-        // No curl_close(): it has been a no-op since PHP 8.0 and is formally
-        // deprecated on PHP 8.5 (the framework's declared target), so calling it
-        // emits E_DEPRECATED on every request -- which lands in the response body
-        // under display_errors=On. The CurlHandle frees itself when $ch goes out
-        // of scope, exactly as CurlMailHttpClient already relies on. The
-        // try/finally existed only to close the handle, so it goes with it.
+        // No curl_close(): PHP deprecates it, and the handle frees itself when $ch goes out of scope.
         $responseBody = curl_exec($ch);
 
         if (curl_errno($ch) !== 0) {
             throw StorageException::connectionFailed(curl_error($ch));
         }
 
-        $statusCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $statusCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
         return [
             'status' => $statusCode,
@@ -294,7 +289,6 @@ final class S3StorageAdapter implements StorageAdapterInterface
         $contents = $doc->xpath('//s3:Contents') ?: $doc->xpath('//Contents') ?: [];
 
         foreach ($contents as $item) {
-            /** @psalm-suppress TypeDoesNotContainType */
             $key = (string) ($item->Key ?? '');
 
             // Remove prefix from the key for relative paths
@@ -302,9 +296,7 @@ final class S3StorageAdapter implements StorageAdapterInterface
                 $key = substr($key, strlen(trim($this->prefix, '/')) + 1);
             }
 
-            /** @psalm-suppress TypeDoesNotContainType */
             $size = (int) ($item->Size ?? 0);
-            /** @psalm-suppress TypeDoesNotContainType */
             $lastModified = (int) strtotime((string) ($item->LastModified ?? '0'));
 
             $objects[] = new StorageObject(

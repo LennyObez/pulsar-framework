@@ -136,6 +136,18 @@ final class LiveFormEdgeTest extends TestCase
     }
 
     #[Test]
+    public function resetReachesAFieldOnlyTheFormMayWrite(): void
+    {
+        $form = new GuardedFieldForm();
+        $form->approve();
+        self::assertTrue($form->approved);
+
+        $form->reset();
+
+        self::assertFalse($form->approved);
+    }
+
+    #[Test]
     public function toArrayReturnsOnlyRuleFields(): void
     {
         $form = new ResetTestForm();
@@ -286,6 +298,22 @@ final class ResetTestForm extends LiveForm
     public function rules(): array
     {
         return ['name' => ['required']];
+    }
+}
+
+/** @internal */
+final class GuardedFieldForm extends LiveForm
+{
+    public private(set) bool $approved = false;
+
+    public function approve(): void
+    {
+        $this->approved = true;
+    }
+
+    public function rules(): array
+    {
+        return ['approved' => ['required']];
     }
 }
 

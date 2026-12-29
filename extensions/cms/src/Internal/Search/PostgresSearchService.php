@@ -200,7 +200,7 @@ readonly class PostgresSearchService implements SearchServiceInterface
         unset($entry);
 
         // Re-sort by final composite score
-        usort($ranked, static fn(array $a, array $b): int => ($b['final_score'] ?? 0.0) <=> ($a['final_score'] ?? 0.0));
+        usort($ranked, static fn(array $a, array $b): int => $b['final_score'] <=> $a['final_score']);
 
         // Apply pagination to re-ranked results
         $pageSlice = array_slice($ranked, $offset, $perPage);

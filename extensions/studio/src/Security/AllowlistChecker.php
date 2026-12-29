@@ -49,8 +49,7 @@ final readonly class AllowlistChecker
 
         $parts = explode('/', $cidr, 2);
         $subnet = $parts[0];
-        $bits = $parts[1] ?? '32';
-        $bitsInt = (int) $bits;
+        $bitsInt = (int) $parts[1];
 
         $ipBin = inet_pton($ip);
         $subnetBin = inet_pton($subnet);
@@ -63,17 +62,10 @@ final readonly class AllowlistChecker
             return false;
         }
 
-        $ipBytes = unpack('C*', $ipBin);
-        $subnetBytes = unpack('C*', $subnetBin);
-
-        if ($ipBytes === false || $subnetBytes === false) {
-            return false;
-        }
-
         /** @var array<int, int> $ipByteValues */
-        $ipByteValues = $ipBytes;
+        $ipByteValues = unpack('C*', $ipBin);
         /** @var array<int, int> $subnetByteValues */
-        $subnetByteValues = $subnetBytes;
+        $subnetByteValues = unpack('C*', $subnetBin);
 
         $fullBytes = (int) ($bitsInt / 8);
         $remainingBits = $bitsInt % 8;

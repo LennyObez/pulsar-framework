@@ -9,6 +9,8 @@ use Pulsar\AI\Exception\AiStreamException;
 use Pulsar\Api\Internal;
 
 use function fopen;
+use function http_clear_last_response_headers;
+use function http_get_last_response_headers;
 use function restore_error_handler;
 use function set_error_handler;
 use function stream_context_create;
@@ -32,10 +34,8 @@ final readonly class StreamContextOpener implements HttpStreamOpenerInterface
     {
         $context = stream_context_create(['http' => $httpContextOptions]);
 
-        // Filled by the http wrapper in THIS scope once the response headers are
-        // in; declared first so a failed open leaves a defined value.
-        /** @var list<string> $http_response_header */
-        $http_response_header = [];
+        // The engine keeps the headers of the last request, so a URL that sends none must not find older ones.
+        http_clear_last_response_headers();
 
         // A refused connection emits a PHP warning and returns false. Scope an
         // error handler around the open rather than reaching for `@`, matching
@@ -52,6 +52,6 @@ final readonly class StreamContextOpener implements HttpStreamOpenerInterface
             throw AiStreamException::transportFailure($this->provider, $url, 'the connection could not be opened');
         }
 
-        return new OpenedHttpStream($handle, $http_response_header);
+        return new OpenedHttpStream($handle, http_get_last_response_headers() ?? []);
     }
 }

@@ -201,7 +201,7 @@ final class TemplateCompiler
     {
         if (str_contains($templateName, '::')) {
             $parts = explode('::', $templateName, 2);
-            $templateName = $parts[1] ?? $templateName;
+            $templateName = $parts[1];
         }
 
         $baseName = str_replace('.', DIRECTORY_SEPARATOR, $templateName);

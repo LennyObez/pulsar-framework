@@ -647,7 +647,7 @@ final readonly class PaymentsAccountSectionProvider implements AccountSectionPro
             return $symbol . (string) $amount;
         }
 
-        $divisor = 10 ** $digits;
+        $divisor = (int) (10 ** $digits);
         $whole = intdiv($amount, $divisor);
         $fraction = $amount % $divisor;
 

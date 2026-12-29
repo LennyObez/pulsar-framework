@@ -165,7 +165,7 @@ final class DbIpLiteResolver implements GeoLocationResolverInterface
                 break;
             }
 
-            $parts = str_getcsv(trim($line));
+            $parts = str_getcsv(trim($line), escape: '');
 
             if (count($parts) < 3) {
                 // Corrupted line: move forward

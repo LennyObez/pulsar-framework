@@ -130,9 +130,8 @@ final readonly class StreamContextTransport implements StreamTransportInterface
         try {
             while (true) {
                 $chunk = fread($handle, $this->chunkBytes);
-                $meta = stream_get_meta_data($handle);
 
-                if ($meta['timed_out'] === true) {
+                if (self::timedOut(stream_get_meta_data($handle))) {
                     throw AiStreamException::stalled($this->provider, $idleTimeoutSeconds, '');
                 }
 
@@ -157,5 +156,15 @@ final readonly class StreamContextTransport implements StreamTransportInterface
         } finally {
             fclose($handle);
         }
+    }
+
+    /**
+     * Some streams never time out and leave the key out: php://temp, data:.
+     *
+     * @param array{timed_out?: bool, ...} $meta
+     */
+    private static function timedOut(array $meta): bool
+    {
+        return $meta['timed_out'] ?? false;
     }
 }

@@ -67,6 +67,7 @@ final readonly class CarouselBlock implements BlockTypeInterface
         $className = isset($data['className']) && is_string($data['className']) ? ' ' . htmlspecialchars($data['className'], ENT_QUOTES, 'UTF-8') : '';
         $slideCount = 0;
 
+        /** @var mixed $slide */
         foreach ($slides as $slide) {
             if (is_array($slide)) {
                 $slideCount++;

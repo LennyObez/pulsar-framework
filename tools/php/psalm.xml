@@ -50,6 +50,8 @@
     Note that many remaining switches (allowStringToStandInForClass,
     hideExternalErrors, ignoreInternalFunction*) are permissive knobs:
     enabling them loosens the analysis. They stay off.
+
+    This gate checks types: runTaintAnalysis is off.
 -->
 <psalm
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -66,6 +68,7 @@
     strictBinaryOperands="true"
     sealAllMethods="true"
     sealAllProperties="true"
+    runTaintAnalysis="false"
 >
     <projectFiles>
         <directory name="../../src"/>
@@ -141,11 +144,10 @@
         <file name="../../vendor/jetbrains/phpstorm-stubs/frankenphp/frankenphp.php"/>
         <!-- ext-pcntl is POSIX-only: PHP has no Windows build of it, so a developer
              machine can never have it and the analysers there would treat every
-             signal constant as undefined and every pcntl_*() argument as mixed. The
-             framework registers signal handlers in its worker lifecycle, so that is
-             a real analysis gap on the platform where the code actually runs.
-             pcntl_c.php carries the SIG* constants; pcntl.php the functions. -->
-        <file name="../../vendor/jetbrains/phpstorm-stubs/pcntl/pcntl.php"/>
+             signal constant as undefined. The framework registers signal handlers in
+             its worker lifecycle, so that is a real analysis gap on the platform where
+             the code actually runs. pcntl_c.php carries the SIG* constants; the
+             signatures of the functions come from Psalm's own map. -->
         <file name="../../vendor/jetbrains/phpstorm-stubs/pcntl/pcntl_c.php"/>
         <!-- Replaces phpstorm-stubs' gRPC stub outright: two of its declarations are wrong
              against the extension's C source. See the file for the arginfo it cites. -->
@@ -271,6 +273,14 @@
              standard "parse, don't validate" pattern. -->
         <ArgumentTypeCoercion errorLevel="suppress"/>
 
+        <!-- (B) SHA-1 is what the other end of a WebSocket and of OCSP reads. One
+             class computes it, so that every other weak digest is an error. -->
+        <WeakHash>
+            <errorLevel type="suppress">
+                <file name="../../src/Support/ProtocolDigest.php"/>
+            </errorLevel>
+        </WeakHash>
+
         <!-- (C) Psalm 6.15 does not yet recognize PHP 8.4 virtual property hooks
              (get-only computed properties with no backing store). -->
         <PropertyNotSetInConstructor>
@@ -278,14 +288,6 @@
                 <file name="../../src/Console/Input/ArrayInput.php"/>
             </errorLevel>
         </PropertyNotSetInConstructor>
-
-        <!-- (C) Psalm false positive: ReflectionNamedType::getName() returns string,
-             comparison with 'self'/'static'/'parent' is a valid runtime check. -->
-        <TypeDoesNotContainType>
-            <errorLevel type="suppress">
-                <file name="../../src/Container/Compiler/Pass/OptimizePass.php"/>
-            </errorLevel>
-        </TypeDoesNotContainType>
 
         <!-- (C) Psalm's Fiber stub declares no template parameters; phpstan requires
              all four, so the code annotates Fiber<mixed, mixed, mixed, mixed>. A stub
@@ -427,21 +429,6 @@
             </errorLevel>
         </MixedMethodCall>
 
-        <!-- (C) Generic Closure(): T resolution helpers — Psalm cannot thread
-             the @template T parameter through Closure invocations. The
-             Helpers::value implementation is correct; the @return T contract
-             is preserved at the call site, just not within the helper body. -->
-        <InvalidReturnType>
-            <errorLevel type="suppress">
-                <file name="../../src/Support/functions.php"/>
-            </errorLevel>
-        </InvalidReturnType>
-        <InvalidReturnStatement>
-            <errorLevel type="suppress">
-                <file name="../../src/Support/functions.php"/>
-            </errorLevel>
-        </InvalidReturnStatement>
-
         <!-- (C) EntityFactory uses `new static()` with @template T of object
              for the test data builder pattern. @phpstan-consistent-constructor
              and @psalm-consistent-constructor cover the constructor signature
@@ -452,16 +439,6 @@
                 <file name="../../src/Testing/EntityFactory.php"/>
             </errorLevel>
         </UnsafeGenericInstantiation>
-
-        <!-- (C) Pulse templates use `foreach (... as $local) { include partial; }`
-             to leverage PHP's scope inheritance through include. Psalm cannot
-             trace the partial's variable consumption, so the foreach value
-             reads as unused at the loop site. -->
-        <UnusedForeachValue>
-            <errorLevel type="suppress">
-                <file name="../../extensions/health-status/src/Server/View/templates/dashboard.pulse.php"/>
-            </errorLevel>
-        </UnusedForeachValue>
 
     </issueHandlers>
 </psalm>

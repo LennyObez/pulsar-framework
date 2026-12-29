@@ -41,7 +41,7 @@ final class CidrMatcher
 
         $parts = explode('/', $cidr, 2);
         $network = $parts[0];
-        $prefix = isset($parts[1]) ? (int) $parts[1] : 32;
+        $prefix = (int) $parts[1];
 
         if ($prefix < 0) {
             return false;

@@ -308,13 +308,10 @@ final readonly class Route
      *
      * @param array<int|string, string> $matches
      *
-     * @psalm-suppress InvalidReturnType: Psalm cannot narrow key types through ARRAY_FILTER_USE_KEY
-     *
      * @return array<string, string>
      */
     private function extractNamedParameters(array $matches): array
     {
-        /** @psalm-suppress InvalidReturnStatement */
         return array_filter($matches, static fn(int|string $key): bool => is_string($key), ARRAY_FILTER_USE_KEY);
     }
 }

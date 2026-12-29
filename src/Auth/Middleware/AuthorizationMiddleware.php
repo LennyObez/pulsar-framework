@@ -285,7 +285,7 @@ final readonly class AuthorizationMiddleware implements DispatchedRouteAwareInte
     private function countAnonymousDenial(ServerRequestInterface $request, string $reason): void
     {
         $route = $this->dispatchedRoute?->getName()
-            ?? $this->dispatchedRoute?->route->path
+            ?? $this->dispatchedRoute->route->path
             ?? self::UNROUTED;
 
         $this->logger?->debug('Authorization refused an unauthenticated request', [

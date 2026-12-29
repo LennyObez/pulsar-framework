@@ -48,7 +48,7 @@ final readonly class ExpressionGuard implements TransitionGuardInterface
     private function evaluateExpression(string $expression, WorkflowInstance $instance): GuardResult
     {
         $parts = explode(':', $expression, 3);
-        $operation = $parts[0] ?? '';
+        $operation = $parts[0];
         $operator = $parts[1] ?? '';
 
         if ($operation !== 'context') {
@@ -79,7 +79,7 @@ final readonly class ExpressionGuard implements TransitionGuardInterface
     private function evaluateEq(string $operands, WorkflowInstance $instance, bool $equality): GuardResult
     {
         $parts = explode(':', $operands, 2);
-        $field = $parts[0] ?? '';
+        $field = $parts[0];
         $expected = $parts[1] ?? '';
 
         if ($field === '') {

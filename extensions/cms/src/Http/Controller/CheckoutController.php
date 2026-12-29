@@ -107,10 +107,10 @@ final readonly class CheckoutController
             return Response::json(['error' => 'Cart is empty'], 400);
         }
 
-        /** @var array{line1: string, line2?: string, city: string, region?: string, postalCode: string, country: string}|null $billingAddress */
+        /** @var array{line1?: mixed, line2?: string, city: string, region?: string, postalCode: string, country: string}|null $billingAddress */
         $billingAddress = is_array($body['billing_address'] ?? null) ? $body['billing_address'] : null;
 
-        if ($billingAddress === null || !is_string($billingAddress['line1'] ?? null) || ($billingAddress['line1'] ?? '') === '') {
+        if ($billingAddress === null || !is_string($billingAddress['line1'] ?? null) || $billingAddress['line1'] === '') {
             return Response::json(['error' => 'Billing address is required'], 400);
         }
 

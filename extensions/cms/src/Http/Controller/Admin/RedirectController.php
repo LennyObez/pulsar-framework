@@ -191,7 +191,7 @@ final readonly class RedirectController extends AbstractAdminController
             $preview = [];
 
             foreach ($lines as $line) {
-                $parts = str_getcsv($line);
+                $parts = str_getcsv($line, escape: '');
                 if (count($parts) >= 2) {
                     $preview[] = [
                         'from_path' => $parts[0],

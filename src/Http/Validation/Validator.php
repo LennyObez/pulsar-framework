@@ -42,6 +42,7 @@ final class Validator
         /** @var list<Violation> $violations */
         $violations = [];
 
+        /** @var array<array-key, RuleInterface> $fieldRules PHP does not check that a caller passes a list. */
         foreach ($rules as $field => $fieldRules) {
             if (!array_is_list($fieldRules)) {
                 throw new InvalidArgumentException(sprintf('Rules for field "%s" must be a list', $field));

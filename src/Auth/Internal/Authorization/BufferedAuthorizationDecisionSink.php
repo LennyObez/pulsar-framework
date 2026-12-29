@@ -253,7 +253,7 @@ final class BufferedAuthorizationDecisionSink implements BufferedDecisionSinkInt
                 }
             }
 
-            if ($this->buffer === []) {
+            if ($this->buffered() === 0) {
                 // The buffer got back to empty, so the next time it fills is a
                 // new episode and worth reporting again.
                 $this->capacityReported = false;
@@ -262,7 +262,7 @@ final class BufferedAuthorizationDecisionSink implements BufferedDecisionSinkInt
                     'Authorization decision audit flush hit its pass ceiling; writing an entry keeps producing decisions',
                     [
                         'passes' => $passes,
-                        'still_buffered' => count($this->buffer),
+                        'still_buffered' => $this->buffered(),
                     ],
                 );
             }

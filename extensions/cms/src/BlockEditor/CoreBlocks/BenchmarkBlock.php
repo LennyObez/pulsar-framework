@@ -129,6 +129,7 @@ final readonly class BenchmarkBlock implements BlockTypeInterface
         // Find max value for bar widths
         $maxValue = 0.0;
 
+        /** @var mixed $entry */
         foreach ($entries as $entry) {
             if (is_array($entry) && is_numeric($entry['value'] ?? null)) {
                 $val = (float) $entry['value'];

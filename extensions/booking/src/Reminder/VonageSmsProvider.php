@@ -44,7 +44,7 @@ final readonly class VonageSmsProvider implements SmsProviderInterface
             throw BookingException::smsDeliveryFailed('vonage', "HTTP {$response->status()}: {$response->body()}");
         }
 
-        /** @var array{messages?: list<array{status: string, error-text?: string}>} $decoded */
+        /** @var array{messages?: list<array{status?: string, error-text?: string}>} $decoded */
         $decoded = $response->json();
         $messages = $decoded['messages'] ?? [];
 

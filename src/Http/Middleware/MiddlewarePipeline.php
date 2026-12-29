@@ -254,6 +254,7 @@ final class MiddlewarePipeline implements MiddlewarePipelineInterface, PsrReques
         }
 
         if ($this->container !== null && $this->container->has($middleware)) {
+            /** @var mixed $resolved A binding may resolve to anything. */
             $resolved = $this->container->get($middleware);
 
             // An explicit type guard, not `assert()`. With

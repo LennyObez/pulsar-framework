@@ -72,7 +72,7 @@ final readonly class WebhookHandler
             throw new CmsException('Invalid webhook signature');
         }
 
-        /** @var array{id?: string, created?: int, type: string, data: array{object: array{id?: string, metadata?: array{orderId?: string}, failure_message?: string, charge?: array{refunded?: bool, amount_refunded?: int, metadata?: array{orderId?: string}}}}} $event */
+        /** @var array{id?: string, created?: int, type?: string, data?: array{object?: array{id?: string, metadata?: array{orderId?: string}, failure_message?: string, charge?: array{refunded?: bool, amount_refunded?: int, metadata?: array{orderId?: string}}}}} $event */
         $event = json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
 
         // Replay protection: reject webhooks with stale timestamps

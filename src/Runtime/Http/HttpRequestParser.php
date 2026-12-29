@@ -9,7 +9,6 @@ use Pulsar\Http\Message\Response;
 use Pulsar\Http\Message\ServerRequest;
 use Pulsar\Http\Method;
 use Pulsar\Http\ResponseStatus;
-use ValueError;
 
 use function array_filter;
 use function array_key_exists;
@@ -100,9 +99,7 @@ final class HttpRequestParser
         // Validate method string
         $method = strtoupper($methodStr);
 
-        try {
-            Method::from($method);
-        } catch (ValueError) {
+        if (Method::tryFrom($method) === null) {
             $ctx->readBuffer = '';
 
             return new Response(
@@ -414,8 +411,6 @@ final class HttpRequestParser
     /**
      * Parse a query string into a string-keyed parameter array.
      *
-     * @psalm-suppress MixedReturnTypeCoercion: Psalm cannot narrow key types through ARRAY_FILTER_USE_KEY
-     *
      * @return array<string, mixed>
      */
     private function parseQueryParams(string $queryString): array
@@ -427,7 +422,6 @@ final class HttpRequestParser
         $raw = [];
         parse_str($queryString, $raw);
 
-        /** @psalm-suppress MixedReturnTypeCoercion */
         return array_filter($raw, static fn(int|string $key): bool => is_string($key), ARRAY_FILTER_USE_KEY);
     }
 }

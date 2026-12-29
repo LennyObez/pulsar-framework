@@ -79,7 +79,7 @@ final readonly class MemcachedLock implements LockInterface
 
     public function refresh(LockHandle $handle, int $ttlSeconds = 30): bool
     {
-        /** @var array{value: string, cas: float}|false $extended */
+        /** @var array{value?: mixed, cas: float}|false $extended */
         $extended = $this->memcached->get($handle->resource, null, Memcached::GET_EXTENDED);
 
         if (!is_array($extended) || !is_string($extended['value'] ?? null)) {

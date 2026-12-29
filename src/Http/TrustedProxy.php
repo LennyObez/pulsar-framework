@@ -133,7 +133,7 @@ final readonly class TrustedProxy
 
         $parts = explode('/', $cidr, 2);
         $subnet = $parts[0];
-        $bits = (int) ($parts[1] ?? '0');
+        $bits = (int) $parts[1];
 
         // IPv4
         $ipLong = ip2long($ip);

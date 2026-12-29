@@ -86,7 +86,7 @@ final class ArgvInput implements InputInterface
 
         if (str_contains($name, '=')) {
             $parts = explode('=', $name, 2);
-            $this->options[$parts[0]] = $parts[1] ?? '';
+            $this->options[$parts[0]] = $parts[1];
         } elseif ($remaining !== [] && !str_starts_with($remaining[0], '-')) {
             // Next token is a non-option value; consume it.
             $this->options[$name] = array_shift($remaining);
@@ -108,7 +108,7 @@ final class ArgvInput implements InputInterface
         // Handle -n=value
         if (str_contains($chars, '=')) {
             $parts = explode('=', $chars, 2);
-            $this->options[$parts[0]] = $parts[1] ?? '';
+            $this->options[$parts[0]] = $parts[1];
             return;
         }
 

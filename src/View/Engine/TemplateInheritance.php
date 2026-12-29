@@ -225,15 +225,23 @@ final class TemplateInheritance
         // Walk the inheritance chain: each parent may itself declare @extends
         $output = $childOutput;
 
-        while ($this->parent !== null) {
-            $parentTemplate = $this->parent;
-            $this->parent = null;
-
+        while (($parentTemplate = $this->takeParent()) !== null) {
             /** @var string $output */
             $output = ($this->renderCallback)($parentTemplate, []);
         }
 
         return $output;
+    }
+
+    /**
+     * The parent the last rendered template declared, once: rendering it may declare the next.
+     */
+    private function takeParent(): ?string
+    {
+        $parent = $this->parent;
+        $this->parent = null;
+
+        return $parent;
     }
 
     // --- Component System ---

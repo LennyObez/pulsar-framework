@@ -49,7 +49,7 @@ final readonly class ConfigurableIpAllowlist implements IpAllowlistInterface
 
         $parts = explode('/', $cidr, 2);
         $network = $parts[0];
-        $prefix = isset($parts[1]) ? (int) $parts[1] : 32;
+        $prefix = (int) $parts[1];
 
         if (str_contains($ip, ':')) {
             return self::ipv6MatchesCidr($ip, $network, $prefix);

@@ -39,6 +39,7 @@ final class ArrayInput implements InputInterface
 
             $tokens = [...$tokens, ...$this->arguments];
 
+            /** @var mixed $value */
             foreach ($this->options as $name => $value) {
                 if ($value === true) {
                     $tokens[] = '--' . $name;

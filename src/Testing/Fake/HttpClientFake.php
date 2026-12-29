@@ -136,7 +136,8 @@ final class HttpClientFake
     {
         $matching = $this->findMatchingRequests($method, $url);
 
-        Assert::assertEmpty(
+        Assert::assertCount(
+            0,
             $matching,
             sprintf(
                 'Expected no HTTP %s request%s to be sent, but %d were.',
@@ -152,7 +153,8 @@ final class HttpClientFake
      */
     public function assertNothingSent(): void
     {
-        Assert::assertEmpty(
+        Assert::assertCount(
+            0,
             $this->recorded,
             sprintf(
                 "Expected no HTTP requests to be sent, but %d were.\nRecorded: %s",

@@ -79,7 +79,7 @@ final class FormCsrfManager
             throw CsrfException::tokenInvalid();
         }
 
-        /** @var array{secret: string, action: string, timestamp: int} $stored */
+        /** @var array{secret: string, action?: mixed, timestamp?: mixed} $stored */
         $storedAction = is_string($stored['action'] ?? null) ? $stored['action'] : '';
         $storedTimestamp = is_int($stored['timestamp'] ?? null) ? $stored['timestamp'] : 0;
 

@@ -11,8 +11,6 @@ use Pulsar\Runtime\ResettableInterface;
 use stdClass;
 use WeakMap;
 
-use function is_string;
-
 /**
  * Per-request holder for the browser CSRF binding secret.
  *
@@ -53,9 +51,7 @@ final class CsrfBindingContext implements ResettableInterface
      */
     public function current(): string
     {
-        $binding = $this->bindings[$this->currentKey()] ?? '';
-
-        return is_string($binding) ? $binding : '';
+        return $this->bindings[$this->currentKey()] ?? '';
     }
 
     #[Override]

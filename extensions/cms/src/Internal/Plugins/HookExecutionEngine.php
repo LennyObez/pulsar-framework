@@ -235,7 +235,7 @@ final class HookExecutionEngine
     private function getMemoryLimitBytes(): int
     {
         $limit = ini_get('memory_limit');
-        if ($limit === false || $limit === '' || $limit === '-1') {
+        if ($limit === '' || $limit === '-1') {
             return -1;
         }
 

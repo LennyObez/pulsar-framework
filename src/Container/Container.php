@@ -80,6 +80,7 @@ final class Container implements AdvancedContainerInterface
      * @var array<class-string, list<array{name: string, type: class-string}>>
      */
     public array $resolutionHints = [] {
+        /** @param array<class-string, list<array{name: string, type: class-string}>> $value */
         set(array $value) => $value;
     }
 

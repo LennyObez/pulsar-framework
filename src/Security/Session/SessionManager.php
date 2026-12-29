@@ -258,10 +258,11 @@ final class SessionManager implements SessionInterface, ResettableInterface
             // on reload: withLastActivity copies them. Rebuilding the
             // metadata field-by-field here would drop the fingerprint and
             // silently disable the fingerprint validator.
-            $this->metadata = $this->metadata->withLastActivity(time());
+            $metadata = $this->metadata->withLastActivity(time());
+            $this->metadata = $metadata;
 
             foreach ($this->validators as $validator) {
-                if (!$validator->validate($this->metadata, $request)) {
+                if (!$validator->validate($metadata, $request)) {
                     $this->recoverOrFail($request, SecurityException::sessionValidationFailed($validator->getName()));
 
                     return;

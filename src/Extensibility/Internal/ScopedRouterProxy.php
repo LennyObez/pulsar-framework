@@ -507,8 +507,9 @@ final readonly class ScopedRouterProxy implements RouterInterface
             }
 
             // Same route arriving twice — a cached-table replay, or the same
-            // declaration registered for a second method.
-            if ($existing->path === $route->path && $existing->handler == $route->handler) {
+            // declaration registered for a second method. Handlers compare by value,
+            // because a replay may carry another object.
+            if ($existing->path === $route->path && ($existing->handler <=> $route->handler) === 0) {
                 return;
             }
 

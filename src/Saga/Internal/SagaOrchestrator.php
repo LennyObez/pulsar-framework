@@ -345,28 +345,24 @@ final readonly class SagaOrchestrator implements SagaOrchestratorInterface
         }
 
         $idempotencyKey = $keyGenerator !== null ? ($keyGenerator)($context) : null;
-        $lastError = null;
 
-        for ($attempt = 1; $attempt <= $policy->maxAttempts; $attempt++) {
+        for ($attempt = 1; ; $attempt++) {
             try {
                 $output = $this->commandBus->dispatch($actionClass, $context, $idempotencyKey);
 
                 return StepResult::success($step->name, $output);
             } catch (Throwable $e) {
-                $lastError = $e;
+                if ($attempt >= $policy->maxAttempts) {
+                    throw $e;
+                }
 
-                if ($attempt < $policy->maxAttempts) {
-                    $delayMs = $policy->delayForAttempt($attempt + 1);
+                $delayMs = $policy->delayForAttempt($attempt + 1);
 
-                    if ($delayMs > 0) {
-                        usleep($delayMs * 1000);
-                    }
+                if ($delayMs > 0) {
+                    usleep($delayMs * 1000);
                 }
             }
         }
-
-        /** @var Throwable $lastError */
-        throw $lastError;
     }
 
     /**

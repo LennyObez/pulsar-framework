@@ -154,7 +154,7 @@ final readonly class ImageVariantGenerator
     {
         $pathInfo = pathinfo($originalStoragePath);
         $dir = $pathInfo['dirname'] ?? '';
-        $name = $pathInfo['filename'] ?? 'unknown';
+        $name = $pathInfo['filename'];
 
         return sprintf('%s/%s-%s.%s', $dir, $name, $variantName, $format);
     }

@@ -44,6 +44,7 @@ final class StreamedResponse implements ResponseInterface
 
     private string $reasonPhrase;
 
+    /** @var Iterator<mixed, mixed> */
     private readonly Iterator $source;
 
     /**
@@ -58,7 +59,7 @@ final class StreamedResponse implements ResponseInterface
     private readonly StreamedBodyBuffer $materialized;
 
     /**
-     * @param Iterator|Generator $source Data source to stream
+     * @param Iterator<mixed, mixed>|Generator<mixed, mixed, mixed, mixed> $source Data source to stream
      * @param int $statusCode HTTP status code
      * @param array<string, string|list<string>> $headers Response headers
      */
@@ -97,6 +98,8 @@ final class StreamedResponse implements ResponseInterface
      * the source from then on: a middleware that read the body no longer empties
      * the response for the emitter behind it. Until then the caller gets the
      * iterator it passed in, untouched, and the response streams as before.
+     *
+     * @return Iterator<mixed, mixed>
      */
     #[NoDiscard]
     public function getSource(): Iterator

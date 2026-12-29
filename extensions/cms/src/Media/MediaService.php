@@ -429,7 +429,7 @@ final readonly class MediaService implements MediaServiceInterface
     {
         $pathInfo = pathinfo($originalPath);
         $dir = $pathInfo['dirname'] ?? '';
-        $name = $pathInfo['filename'] ?? 'unknown';
+        $name = $pathInfo['filename'];
 
         return sprintf('%s/derivatives/%s_%s.%s', $dir, $name, $variant, $format);
     }

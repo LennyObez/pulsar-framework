@@ -119,8 +119,6 @@ final readonly class HealthDashboardController
      */
     private function getMemoryLimit(): string
     {
-        $limit = ini_get('memory_limit');
-
-        return $limit !== false ? $limit : '-1';
+        return ini_get('memory_limit');
     }
 }

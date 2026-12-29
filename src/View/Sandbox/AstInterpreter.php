@@ -255,11 +255,12 @@ final class AstInterpreter
                 /** @var mixed $right */
                 $right = $this->resolveExpression(substr($expr, $pos + strlen($op) + 2), $data);
 
+                // A template's == converts its operands as PHP does; === is there for the author who wants it strict.
                 return match ($op) {
                     '===' => $left === $right,
                     '!==' => $left !== $right,
-                    '==' => $left == $right,
-                    '!=' => $left != $right,
+                    '==' => ($left <=> $right) === 0,
+                    '!=' => ($left <=> $right) !== 0,
                     '>=' => $left >= $right,
                     '<=' => $left <= $right,
                     '>' => $left > $right,

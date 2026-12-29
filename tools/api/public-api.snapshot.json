@@ -84477,6 +84477,15 @@
             "since": "1.0.0",
             "methods": [],
             "signatures": {
+                "__set": {
+                    "params": [
+                        "string $name",
+                        "mixed $value"
+                    ],
+                    "return": "void",
+                    "static": false,
+                    "inherited_from": "Pulsar\\Live\\LiveForm"
+                },
                 "addError": {
                     "params": [
                         "string $field",
@@ -84700,6 +84709,15 @@
             "since": "1.0.0",
             "methods": [],
             "signatures": {
+                "__set": {
+                    "params": [
+                        "string $name",
+                        "mixed $value"
+                    ],
+                    "return": "void",
+                    "static": false,
+                    "inherited_from": "Pulsar\\Live\\LiveForm"
+                },
                 "addError": {
                     "params": [
                         "string $field",
@@ -85049,6 +85067,14 @@
             "since": "1.0.0",
             "methods": [],
             "signatures": {
+                "__set": {
+                    "params": [
+                        "string $name",
+                        "mixed $value"
+                    ],
+                    "return": "void",
+                    "static": false
+                },
                 "addError": {
                     "params": [
                         "string $field",
@@ -104280,6 +104306,34 @@
             },
             "constants": []
         },
+        "Pulsar\\Security\\Session\\Handler\\SessionHandlerDefaults": {
+            "since": "1.0.0",
+            "methods": [],
+            "signatures": {
+                "create_sid": {
+                    "params": [],
+                    "return": "string",
+                    "static": false
+                },
+                "updateTimestamp": {
+                    "params": [
+                        "string $id",
+                        "string $data"
+                    ],
+                    "return": "bool",
+                    "static": false
+                },
+                "validateId": {
+                    "params": [
+                        "string $id"
+                    ],
+                    "return": "bool",
+                    "static": false
+                }
+            },
+            "constants": [],
+            "stability": "experimental"
+        },
         "Pulsar\\Security\\Session\\Handler\\SessionHandlerInterface": {
             "since": "1.0.0",
             "methods": [],
@@ -108996,6 +109050,21 @@
                 }
             },
             "constants": []
+        },
+        "Pulsar\\Support\\ProtocolDigest": {
+            "since": "1.0.0",
+            "methods": [],
+            "signatures": {
+                "sha1": {
+                    "params": [
+                        "string $data"
+                    ],
+                    "return": "string",
+                    "static": true
+                }
+            },
+            "constants": [],
+            "stability": "experimental"
         },
         "Pulsar\\Support\\QrCodeEncoder": {
             "since": "1.0.0",

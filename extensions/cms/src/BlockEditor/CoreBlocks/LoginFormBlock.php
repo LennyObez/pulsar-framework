@@ -122,7 +122,7 @@ final readonly class LoginFormBlock implements BlockTypeInterface
     }
 
     /**
-     * @param array{username?: string, logoutUrl?: string} $data
+     * @param array{isLoggedIn: true, username?: string, logoutUrl?: string} $data
      */
     private function renderLoggedIn(array $data): string
     {

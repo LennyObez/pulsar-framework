@@ -167,7 +167,7 @@ final class Router implements RouterInterface
      * So the question is identity, not arrival. A registration equal in every
      * field to one already indexed adds nothing to the table and is dropped; a
      * registration that differs anywhere is a route the cache does not vouch
-     * for, and it still throws. `==` rather than `===` because the replay is a
+     * for, and it still throws. `<=>` rather than `===` because the replay is a
      * different object built from the same declaration — the cached half was
      * rebuilt by {@see \Pulsar\Core\Boot\CachedRouteReconstructor} — and equality
      * of value is exactly the claim being tested. It covers handler, name,
@@ -191,7 +191,7 @@ final class Router implements RouterInterface
         foreach ($route->methods as $method) {
             $existing = $this->registeredRouteKeys[$method->value][$normalizedPath][$hostKey] ?? null;
 
-            if ($existing === null || $existing != $route) {
+            if ($existing === null || ($existing <=> $route) !== 0) {
                 return false;
             }
         }
@@ -228,8 +228,9 @@ final class Router implements RouterInterface
                 // cache replays every route (including extension routes) and the
                 // extension then boots again and re-registers identical routes;
                 // matching handler + name means it is the same route, not a
-                // conflict, so ignore it silently.
-                if ($existing->handler == $route->handler && $existing->name === $route->name) {
+                // conflict, so ignore it silently. Handlers compare by value: the
+                // replay carries another closure or controller object.
+                if (($existing->handler <=> $route->handler) === 0 && $existing->name === $route->name) {
                     continue;
                 }
 

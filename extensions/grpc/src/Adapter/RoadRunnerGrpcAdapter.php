@@ -107,11 +107,7 @@ final class RoadRunnerGrpcAdapter implements GrpcTransportAdapterInterface
 
         $decoded = $this->decodeHeader($header);
 
-        $method = $decoded['method'] ?? '';
-        $metadata = $decoded['metadata'] ?? [];
-        $peerIdentity = $decoded['peer_identity'] ?? null;
-
-        return $handler->handle($method, $body, $metadata, $peerIdentity);
+        return $handler->handle($decoded['method'], $body, $decoded['metadata'], $decoded['peer_identity']);
     }
 
     /**
@@ -176,7 +172,7 @@ final class RoadRunnerGrpcAdapter implements GrpcTransportAdapterInterface
         /** @var string|null $peerIdentity */
         $peerIdentity = null;
         if ($this->trustedProxy && is_string($data['peer_identity'] ?? null)) {
-            $peerIdentity = (string) $data['peer_identity'];
+            $peerIdentity = $data['peer_identity'];
         }
 
         return ['method' => $method, 'metadata' => $metadata, 'peer_identity' => $peerIdentity];

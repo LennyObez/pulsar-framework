@@ -21,7 +21,6 @@ use Pulsar\Extension\Cms\Support\UuidGenerator;
 use function array_map;
 use function array_unique;
 use function in_array;
-use function is_string;
 use function preg_match_all;
 
 use const PREG_SET_ORDER;
@@ -239,7 +238,7 @@ final readonly class LinkHealthChecker implements LinkHealthServiceInterface
             $isBroken = true;
         } else {
             // Parse the HTTP status code from the first header line
-            $statusLine = is_string($headers[0] ?? null) ? $headers[0] : '';
+            $statusLine = $headers[0];
 
             if (preg_match('/HTTP\/[\d.]+\s+(\d{3})/', $statusLine, $m)) {
                 $statusCode = (int) $m[1];

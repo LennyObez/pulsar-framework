@@ -99,6 +99,28 @@ final class RouterCollisionTest extends TestCase
     }
 
     #[Test]
+    public function aReplayedCallableHandlerIsTheSameRouteThoughItIsAnotherObject(): void
+    {
+        $router = new Router();
+        $router->add(self::getRoute('/booking', $this->handle(...), 'booking.form'));
+        $router->add(self::getRoute('/booking', $this->handle(...), 'booking.form'));
+        self::assertSame([], $router->collisions);
+
+        $router->add(self::getRoute('/booking', $this->handleOtherwise(...), 'booking.form'));
+        self::assertCount(1, $router->collisions);
+    }
+
+    private function handle(): string
+    {
+        return 'form';
+    }
+
+    private function handleOtherwise(): string
+    {
+        return 'other';
+    }
+
+    #[Test]
     public function snapshotRoundTripPreservesCollisionsAndPrecedence(): void
     {
         $router = new Router();

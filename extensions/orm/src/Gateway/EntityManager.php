@@ -32,7 +32,7 @@ use function assert;
 #[Api(since: '1.0.0')]
 final class EntityManager
 {
-    /** @var array<class-string, RepositoryInterface<object>> */
+    /** @var array<class-string, RepositoryInterface<*>> */
     private array $repositories = [];
 
     private readonly IdentityMap $identityMap;

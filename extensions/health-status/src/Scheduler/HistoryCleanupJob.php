@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Pulsar\Extension\HealthStatus\Scheduler;
 
-use DateTimeImmutable;
 use Override;
 use Pulsar\Extension\HealthStatus\Config\HistoryRetentionConfig;
 use Pulsar\Extension\HealthStatus\Contracts\HealthHistoryStoreInterface;
@@ -46,11 +45,6 @@ final readonly class HistoryCleanupJob implements JobInterface
     {
         try {
             $cutoff = $context->startedAt->modify(sprintf('-%d days', $this->retention->maxAgeDays));
-
-            if (!$cutoff instanceof DateTimeImmutable) {
-                $cutoff = new DateTimeImmutable(sprintf('-%d days', $this->retention->maxAgeDays));
-            }
-
             $deleted = $this->store->deleteSnapshotsOlderThan($cutoff);
 
             return JobResult::success(

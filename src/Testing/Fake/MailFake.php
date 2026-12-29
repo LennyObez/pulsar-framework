@@ -188,9 +188,9 @@ final class MailFake implements MailManagerInterface
      */
     public function assertNothingSent(): void
     {
-        Assert::assertSame(
-            count($this->sentMailables),
+        Assert::assertCount(
             0,
+            $this->sentMailables,
             sprintf(
                 "Expected no mail to be sent, but %d mailable(s) were sent.\nSent: %s",
                 count($this->sentMailables),

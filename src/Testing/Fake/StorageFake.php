@@ -212,7 +212,8 @@ final class StorageFake implements StorageAdapterInterface
      */
     public function assertEmpty(): void
     {
-        Assert::assertEmpty(
+        Assert::assertCount(
+            0,
             $this->files,
             sprintf(
                 'Expected storage to be empty, but it contains %d file(s): %s',

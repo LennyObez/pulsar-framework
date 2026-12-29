@@ -17,7 +17,6 @@ use Pulsar\Http\ResponseStatus;
  * the client runtime processes each <pulsar-stream> element as a
  * DOM mutation instruction.
  *
- * @psalm-suppress MoreSpecificReturnType, LessSpecificReturnStatement: Psalm does not yet infer clone() return type
  * @api
  */
 #[Api(since: '1.0.0')]

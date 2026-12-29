@@ -124,6 +124,8 @@ final class LazyRelationProxy implements IteratorAggregate, Countable, ArrayAcce
     }
 
     /**
+     * @param mixed $offset PHP checks no type here: a key that is neither int nor string finds nothing
+     *
      * @return T|null
      */
     public function offsetGet(mixed $offset): ?object

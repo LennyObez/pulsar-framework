@@ -91,6 +91,7 @@ final readonly class MasterKeyCheck implements DeployCheckInterface
         // apart by what the boot actually did, rather than by a second guess at
         // the input — and it reports the reason the parse gave.
         if ($this->container->has(MasterKeyFailure::class)) {
+            /** @var mixed $failure A binding may resolve to anything. */
             $failure = $this->container->get(MasterKeyFailure::class);
             $reason = $failure instanceof MasterKeyFailure ? $failure->reason : 'reason not recorded';
 

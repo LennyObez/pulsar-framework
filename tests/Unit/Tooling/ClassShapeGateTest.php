@@ -480,6 +480,37 @@ final class ClassShapeGateTest extends TestCase
         }
         PHP;
 
+    /** A property that only its default fills, one that a copy changes, and one that the constructor fills again. */
+    private const string DEFAULTS = <<<'PHP'
+        <?php
+
+        declare(strict_types=1);
+
+        namespace PulsarGateProbe;
+
+        final class Limits
+        {
+            private int $rows = 100;
+            private int $copies = 0;
+            private int $columns = 10;
+
+            public function __construct(int $columns)
+            {
+                $this->columns = $columns;
+            }
+
+            public function copied(): self
+            {
+                return clone($this, ['copies' => $this->copies + 1]);
+            }
+
+            public function cells(): int
+            {
+                return $this->rows * $this->columns;
+            }
+        }
+        PHP;
+
     protected function tearDown(): void
     {
         $this->assertNothingWasLeftBehind();
@@ -668,6 +699,23 @@ final class ClassShapeGateTest extends TestCase
         self::assertSame(
             ['$at' => 'should-be-readonly', '$title' => 'should-be-readonly'],
             $this->verdictsByProperty($this->report($tree, $tree . '/no-baseline.json')),
+        );
+    }
+
+    /**
+     * A default value is the initialisation of a readonly property: it goes only when something else fills it.
+     */
+    #[Test]
+    public function aDefaultValueStaysUnlessTheConstructorWritesThePropertyAgain(): void
+    {
+        $tree = $this->plantTree('class-shape-defaults');
+        $this->plantFile($tree, 'Limits.php', self::DEFAULTS);
+
+        $report = $this->report($tree, $tree . '/no-baseline.json');
+
+        self::assertSame(
+            ['$rows' => 'readonly', '$copies' => 'readonly', '$columns' => 'readonly, after clearing the note(s) below'],
+            $this->byProperty($report, 'recommendation'),
         );
     }
 
@@ -1187,23 +1235,33 @@ final class ClassShapeGateTest extends TestCase
      */
     private function verdictsByProperty(array $report): array
     {
+        return $this->byProperty($report, 'verdict');
+    }
+
+    /**
+     * @param array<string, mixed> $report
+     *
+     * @return array<string, string> property => what the gate says of it under this key, in its order
+     */
+    private function byProperty(array $report, string $key): array
+    {
         $body = $report['mutability'] ?? null;
         self::assertIsArray($body);
         $rows = $body['properties'] ?? null;
         self::assertIsArray($rows);
 
-        $verdicts = [];
+        $said = [];
 
         foreach ($rows as $row) {
             self::assertIsArray($row);
             self::assertArrayHasKey('property', $row);
-            self::assertArrayHasKey('verdict', $row);
+            self::assertArrayHasKey($key, $row);
             self::assertIsString($row['property']);
-            self::assertIsString($row['verdict']);
-            $verdicts[$row['property']] = $row['verdict'];
+            self::assertIsString($row[$key]);
+            $said[$row['property']] = $row[$key];
         }
 
-        return $verdicts;
+        return $said;
     }
 
     /**

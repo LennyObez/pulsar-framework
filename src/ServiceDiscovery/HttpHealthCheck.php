@@ -10,6 +10,8 @@ use Pulsar\Security\Validation\UrlSafetyValidator;
 use Throwable;
 
 use function file_get_contents;
+use function http_clear_last_response_headers;
+use function http_get_last_response_headers;
 use function microtime;
 use function restore_error_handler;
 use function set_error_handler;
@@ -60,8 +62,8 @@ final readonly class HttpHealthCheck implements HealthCheckInterface
                 ],
             ]);
 
-            /** @var list<string> $http_response_header */
-            $http_response_header = [];
+            // The engine keeps the headers of the last request: forget them, or an answer without any would find them.
+            http_clear_last_response_headers();
 
             // Transport failures (DNS, TCP refused, timeout) emit a PHP warning
             // and return false. Suppress the warning with a scoped error handler
@@ -82,7 +84,7 @@ final readonly class HttpHealthCheck implements HealthCheckInterface
             }
 
             // Extract HTTP status from response headers
-            $statusCode = $this->extractStatusCode($http_response_header);
+            $statusCode = $this->extractStatusCode(http_get_last_response_headers() ?? []);
 
             if ($statusCode >= 200 && $statusCode < 300) {
                 return HealthCheckResult::healthy($latencyMs);

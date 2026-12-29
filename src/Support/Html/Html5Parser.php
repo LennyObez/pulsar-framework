@@ -212,7 +212,7 @@ final class Html5Parser
         $buttons = $doc->querySelectorAll('button');
         foreach ($buttons as $btn) {
             if ($btn instanceof \Dom\Element) {
-                $rawText = (string) ($btn->textContent ?? '');
+                $rawText = $btn->textContent ?? '';
                 if (trim($rawText) === ''
                     && !$btn->hasAttribute('aria-label')
                     && !$btn->hasAttribute('aria-labelledby')) {
@@ -234,14 +234,14 @@ final class Html5Parser
     {
         foreach ($node->childNodes as $child) {
             if ($child instanceof \Dom\Text) {
-                $rawText = (string) ($child->textContent ?? '');
+                $rawText = $child->textContent ?? '';
                 $text = trim($rawText);
 
                 if ($text !== '') {
                     $parts[] = $text;
                 }
             } elseif ($child instanceof \Dom\Element) {
-                $localName = (string) $child->localName;
+                $localName = $child->localName;
                 if (!in_array(strtolower($localName), $excludeTags, true)) {
                     self::collectTextNodes($child, $excludeTags, $parts);
                 }
@@ -260,7 +260,7 @@ final class Html5Parser
         $toRemove = [];
         foreach ($node->childNodes as $child) {
             if ($child instanceof \Dom\Element) {
-                $localName = (string) $child->localName;
+                $localName = $child->localName;
                 $tagName = strtolower($localName);
 
                 if (!in_array($tagName, $allowedTags, true)) {
@@ -294,7 +294,7 @@ final class Html5Parser
 
         /** @var \Dom\Attr $attr */
         foreach ($element->attributes as $attr) {
-            $attrNameStr = (string) $attr->name;
+            $attrNameStr = $attr->name;
             $name = strtolower($attrNameStr);
 
             // Block event handlers
@@ -316,7 +316,7 @@ final class Html5Parser
             }
 
             // Block javascript: URIs in href/src
-            $attrValue = (string) $attr->value;
+            $attrValue = $attr->value;
             if (($name === 'href' || $name === 'src') && self::isDangerousUri($attrValue)) {
                 $toRemove[] = $attrNameStr;
             }

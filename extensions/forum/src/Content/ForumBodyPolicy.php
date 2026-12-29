@@ -186,10 +186,6 @@ final readonly class ForumBodyPolicy
         }
 
         foreach (iterator_to_array($node->childNodes) as $child) {
-            if (!$child instanceof DOMNode) {
-                continue;
-            }
-
             $this->collectNodes($child, $nodes);
             $nodes[] = $child;
         }
@@ -230,14 +226,9 @@ final readonly class ForumBodyPolicy
 
             $allowedAttrs = self::ELEMENT_ATTRIBUTES[$tagName];
             $toRemove = [];
-            $attributes = $element->attributes;
-
-            if ($attributes === null) {
-                continue;
-            }
 
             /** @var DOMAttr $attr */
-            foreach (iterator_to_array($attributes) as $attr) {
+            foreach (iterator_to_array($element->attributes) as $attr) {
                 $attrNameLower = strtolower($attr->name);
 
                 // Strip on* event handlers

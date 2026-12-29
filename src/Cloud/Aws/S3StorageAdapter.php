@@ -275,7 +275,6 @@ final class S3StorageAdapter implements StorageAdapterInterface
             throw StorageException::writeFailed($key, 'Failed to parse multipart initiation response');
         }
 
-        /** @psalm-suppress TypeDoesNotContainType */
         return (string) ($doc->UploadId ?? '');
     }
 
@@ -472,16 +471,13 @@ final class S3StorageAdapter implements StorageAdapterInterface
         $contents = $doc->xpath('//s3:Contents') ?: $doc->xpath('//Contents') ?: [];
 
         foreach ($contents as $item) {
-            /** @psalm-suppress TypeDoesNotContainType */
             $key = (string) ($item->Key ?? '');
 
             if ($this->prefix !== '' && str_starts_with($key, trim($this->prefix, '/') . '/')) {
                 $key = substr($key, strlen(trim($this->prefix, '/')) + 1);
             }
 
-            /** @psalm-suppress TypeDoesNotContainType */
             $size = intval((string) ($item->Size ?? '0'));
-            /** @psalm-suppress TypeDoesNotContainType */
             $lastModified = intval((string) strtotime((string) ($item->LastModified ?? '0')));
 
             $objects[] = new StorageObject(

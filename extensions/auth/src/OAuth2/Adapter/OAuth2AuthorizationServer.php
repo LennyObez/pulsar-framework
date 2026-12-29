@@ -348,7 +348,7 @@ final readonly class OAuth2AuthorizationServer implements AuthorizationServerInt
             if ($decoded !== false && str_contains($decoded, ':')) {
                 $parts = explode(':', $decoded, 2);
                 $clientId = $parts[0];
-                $clientSecret = $parts[1] ?? '';
+                $clientSecret = $parts[1];
             }
         }
 

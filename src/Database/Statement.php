@@ -26,6 +26,9 @@ final class Statement
     /** @var array<string, mixed> */
     private array $bindings = [];
 
+    /**
+     * @psalm-param PDOStatement<*> $statement
+     */
     public function __construct(
         private readonly PDOStatement $statement,
         private readonly string $sql,

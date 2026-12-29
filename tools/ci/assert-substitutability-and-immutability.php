@@ -909,8 +909,8 @@ final class FileVisitor extends NodeVisitorAbstract
 
             $class->properties[$name] = $fact;
 
-            // A default is an initialising write: it is what the property holds before
-            // any constructor runs, and it is also what makes `readonly` impossible.
+            // A default is an initialising write: a readonly property that has one is complete
+            // before any constructor runs.
             if ($item->default !== null) {
                 $this->collector->writes[] = new PendingWrite(
                     $name,
@@ -2855,8 +2855,8 @@ final class MutabilityAnalyzer
      * Why `readonly` is not legal as the property stands, split by whether the
      * obstacle can be removed.
      *
-     * The distinction decides the verdict. A missing type or a default value is a
-     * detail of the declaration that a small edit removes, so the property still
+     * The distinction decides the verdict. A missing type, or a default value beside a
+     * second write, is a detail that a small edit removes, so the property still
      * *should* be readonly and saying `private(set)` instead would be the downgrade
      * this gate exists to catch. Being static or hooked is a decision about what the
      * property is, and no edit short of changing that reaches readonly.
@@ -2886,8 +2886,8 @@ final class MutabilityAnalyzer
             $soft[] = 'readonly requires a declared type — add one first';
         }
 
-        if ($property->hasDefault) {
-            $soft[] = 'readonly rejects a default value — move it into the constructor, '
+        if ($property->hasDefault && $this->isWrittenBesideItsDefault($property)) {
+            $soft[] = 'the default value already initialises it — remove the default, '
                 . 'and check every construction path initialises the property exactly once';
         }
 
@@ -2900,6 +2900,21 @@ final class MutabilityAnalyzer
         }
 
         return ['hard' => $hard, 'soft' => $soft];
+    }
+
+    /**
+     * A readonly property keeps its default value as long as no constructor writes it again;
+     * clone-with and `__clone()` start from a copy, which they may change.
+     */
+    private function isWrittenBesideItsDefault(PropertyFact $property): bool
+    {
+        foreach ($property->writes as $write) {
+            if (!in_array($write->kind, ['default', 'clone-with', 'hook-backing'], true) && $write->context !== 'clone') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

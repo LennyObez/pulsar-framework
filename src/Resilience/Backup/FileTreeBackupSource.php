@@ -13,7 +13,6 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 use Throwable;
 
-use function basename;
 use function fclose;
 use function feof;
 use function fopen;
@@ -21,6 +20,7 @@ use function fread;
 use function is_dir;
 use function is_file;
 use function is_readable;
+use function pathinfo;
 use function realpath;
 use function sprintf;
 use function str_replace;
@@ -28,6 +28,7 @@ use function strlen;
 use function substr;
 
 use const DIRECTORY_SEPARATOR;
+use const PATHINFO_BASENAME;
 
 /**
  * Every readable file under one directory — or one named file — streamed.
@@ -116,7 +117,7 @@ final class FileTreeBackupSource implements BackupSourceInterface
         // case — the target is rooted at the file's directory, and the entry
         // lands back under the same basename.
         if (is_file($this->root)) {
-            $name = basename($this->root);
+            $name = pathinfo($this->root, PATHINFO_BASENAME);
 
             if ($name === '' || !is_readable($this->root) || !BackupEntry::isSafeName($name)) {
                 throw BackupException::sourceUnreadable($this->id, sprintf('"%s" cannot be read', $this->root));

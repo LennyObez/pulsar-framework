@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Pulsar\Live;
 
+use LogicException;
 use Pulsar\Api\Api;
 use ReflectionClass;
 use ReflectionObject;
 
+use function get_debug_type;
 use function is_string;
 use function property_exists;
+use function sprintf;
 
 /**
  * Base class for typed form objects used with Live components.
@@ -123,7 +126,7 @@ abstract class LiveForm
             if (property_exists($this, $field)) {
                 $prop = $ref->getProperty($field);
                 if ($prop->hasDefaultValue()) {
-                    $this->{$field} = $prop->getDefaultValue();
+                    $prop->setValue($this, $prop->getDefaultValue());
                 }
             }
         }
@@ -158,6 +161,16 @@ abstract class LiveForm
 
             $this->{$field} = $value;
         }
+    }
+
+    /**
+     * A form has the fields that its class declares and no other: a name with a slip in it is an error, not a new field.
+     *
+     * @throws LogicException Always: PHP calls this for a name that cannot be written from where the code stands
+     */
+    public function __set(string $name, mixed $value): void
+    {
+        throw new LogicException(sprintf('%s has no field "%s" that takes a %s here.', static::class, $name, get_debug_type($value)));
     }
 
     /**

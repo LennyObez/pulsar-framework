@@ -74,7 +74,6 @@ final class Helpers
         $sleeper = $sleepFn ?? static function (int $us): void {
             usleep($us);
         };
-        $lastException = null;
 
         for ($attempt = 1; $attempt <= $times; $attempt++) {
             try {
