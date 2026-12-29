@@ -28,7 +28,7 @@
     "ext-sodium": "*",
     "ext-zip": "*",
     "ext-zlib": "*",
-    "league/commonmark": "^2.11.1",
+    "league/commonmark": "^2.12",
     "psr/cache": "^3.0",
     "psr/clock": "^1.0",
     "psr/container": "^2.0",
