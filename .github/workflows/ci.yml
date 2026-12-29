@@ -540,45 +540,25 @@ jobs:
           php tools/ci/partition-tests.php \
             build/coverage/tests.xml "$COVERAGE_PARTS" build/coverage/part
 
-      # pcov.directory scopes instrumentation to first-party source. Left at the
-      # default it walks vendor/ and the 44,000 test files as well, which costs
-      # time and buys nothing: neither appears in the report's source scope.
-      #
-      # A part writes to a file, not to this step: a program that a test left behind
-      # would hold the output open, and the step would last as long as the program.
-      #
-      # The parts and what they start share a bound on memory and processes. Without it
-      # one test that takes everything stops the machine, and the log is lost with it.
-      - name: Run this machine's parts with line coverage
-        run: |
-          sudo mkdir /sys/fs/cgroup/coverage
-          echo 12G | sudo tee /sys/fs/cgroup/coverage/memory.max
-          echo 0 | sudo tee /sys/fs/cgroup/coverage/memory.swap.max
-          echo 2000 | sudo tee /sys/fs/cgroup/coverage/pids.max
-          echo $$ | sudo tee /sys/fs/cgroup/coverage/cgroup.procs
+      # Each part is a step of its own: when a machine stops answering, and its log
+      # is lost with it, the step that was running still says where.
+      - name: Part 1 of this machine's 6, with line coverage
+        run: bash tools/ci/run-coverage-part.sh "$((MACHINE))" "$COVERAGE_PARTS"
 
-          for part in $(seq "$MACHINE" 4 "$COVERAGE_PARTS"); do
-            status=0
-            timeout --kill-after=30 900 php -d memory_limit=6G \
-                -d pcov.enabled=1 \
-                -d pcov.directory=. \
-                -d pcov.exclude='~/(vendor|tests|tools|benchmarks)/~' \
-                vendor/bin/phpunit \
-                  -c tools/php/phpunit.xml \
-                  --test-id-filter-file "build/coverage/part${part}.txt" \
-                  --coverage-clover "build/coverage/clover-${part}.xml" \
-                  --log-events-text "build/coverage/events-${part}.txt" \
-                  > "build/coverage/output-${part}.txt" 2>&1 < /dev/null || status=$?
-            echo "::group::Coverage part $part of $COVERAGE_PARTS"
-            cat "build/coverage/output-${part}.txt"
-            echo "::endgroup::"
+      - name: Part 2 of this machine's 6, with line coverage
+        run: bash tools/ci/run-coverage-part.sh "$((MACHINE + 4))" "$COVERAGE_PARTS"
 
-            if [ "$status" -ne 0 ]; then
-              echo "::error::Part $part ended with $status. Its last events, the test that was running included:"
-              tail -n 5 "build/coverage/events-${part}.txt"
-              exit "$status"
-            fi
-          done
+      - name: Part 3 of this machine's 6, with line coverage
+        run: bash tools/ci/run-coverage-part.sh "$((MACHINE + 8))" "$COVERAGE_PARTS"
+
+      - name: Part 4 of this machine's 6, with line coverage
+        run: bash tools/ci/run-coverage-part.sh "$((MACHINE + 12))" "$COVERAGE_PARTS"
+
+      - name: Part 5 of this machine's 6, with line coverage
+        run: bash tools/ci/run-coverage-part.sh "$((MACHINE + 16))" "$COVERAGE_PARTS"
+
+      - name: Part 6 of this machine's 6, with line coverage
+        run: bash tools/ci/run-coverage-part.sh "$((MACHINE + 20))" "$COVERAGE_PARTS"
 
       - name: Hand over this machine's reports
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
