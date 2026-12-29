@@ -106,7 +106,7 @@ final class StreamContextTransportTest extends TestCase
         // this read never returns.
 
         $transport = new StreamContextTransport('fake');
-        $started = hrtime(true);
+        $started = hrtime(true) / 1_000_000_000;
 
         try {
             iterator_to_array($transport->read($client, 'https://example.test', 1), false);
@@ -117,7 +117,7 @@ final class StreamContextTransportTest extends TestCase
             fclose($server);
         }
 
-        $elapsed = (float) (hrtime(true) - $started) / 1e9;
+        $elapsed = hrtime(true) / 1_000_000_000 - $started;
         self::assertGreaterThanOrEqual(0.5, $elapsed, 'the idle window must actually be waited out');
         self::assertLessThan(10.0, $elapsed, 'and it must not be waited out for very much longer');
     }

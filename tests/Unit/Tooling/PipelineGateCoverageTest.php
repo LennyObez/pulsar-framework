@@ -185,14 +185,18 @@ final class PipelineGateCoverageTest extends TestCase
      * real release event. A local process can produce none of that.
      *
      * Recorded anyway, and asserted, because "cannot be tested" must not quietly become
-     * "need not be noticed". A tenth action appearing here is a new thing with authority
+     * "need not be noticed". Another action appearing here is a new thing with authority
      * over the merge, and it should cost somebody a line in a diff.
+     *
+     * `actions/download-artifact` brings together the parts of the coverage, which several
+     * machines measure.
      *
      * @var list<string>
      */
     private const array EXPECTED_ACTIONS = [
         'actions/cache',
         'actions/checkout',
+        'actions/download-artifact',
         'actions/setup-node',
         'actions/upload-artifact',
         'pnpm/action-setup',
