@@ -5,7 +5,9 @@ declare(strict_types=1);
 use Pulsar\Database\ConnectionInterface;
 use Pulsar\Database\Driver;
 use Pulsar\Database\Migration\MigrationInterface;
+use Pulsar\Database\Schema\IndexColumn;
 use Pulsar\Database\Schema\IndexOperations;
+use Pulsar\Database\Schema\SchemaCapabilities;
 use Pulsar\Extension\Cms\Migration\CmsDdl;
 
 return new class implements MigrationInterface {
@@ -14,7 +16,12 @@ return new class implements MigrationInterface {
         $driver = $connection->driver();
         $indexes = new IndexOperations($connection);
 
-        $connection->execute(CmsDdl::adapt(<<<'SQL'
+        $noSelfParent = new SchemaCapabilities($driver)->supportsCheckOnForeignKey()
+            ? 'CONSTRAINT chk_content_no_self_parent CHECK (parent_id IS NULL OR parent_id != id)'
+            : 'is_own_parent BOOLEAN GENERATED ALWAYS AS (parent_id = id) VIRTUAL,
+                CONSTRAINT chk_content_no_self_parent CHECK (is_own_parent IS NULL OR is_own_parent = 0)';
+
+        $connection->execute(CmsDdl::adapt(<<<SQL
             CREATE TABLE IF NOT EXISTS cms_contents (
                 id VARCHAR(36) NOT NULL,
                 tenant_id VARCHAR(36) DEFAULT NULL,
@@ -40,7 +47,7 @@ return new class implements MigrationInterface {
                 CONSTRAINT chk_content_published_at_set CHECK (status != 'published' OR published_at IS NOT NULL),
                 CONSTRAINT chk_content_comment_policy CHECK (comment_policy IN ('open', 'moderated', 'closed', 'inherit')),
                 CONSTRAINT chk_content_data_classification CHECK (data_classification IN ('public', 'internal', 'confidential', 'pii')),
-                CONSTRAINT chk_content_no_self_parent CHECK (parent_id IS NULL OR parent_id != id)
+                $noSelfParent
             )
             SQL, $driver));
 
@@ -167,7 +174,7 @@ return new class implements MigrationInterface {
         $indexes->ensure(
             'cms_content_translations',
             'uq_translation_locale_tenant_path',
-            ['locale', 'tenant_key', 'path'],
+            ['locale', 'tenant_key', IndexColumn::long('path')],
             unique: true,
         );
 

@@ -65,7 +65,7 @@ return new class implements MigrationInterface {
                 is_spam TINYINT(1) NOT NULL DEFAULT 0,
                 spam_score DOUBLE NOT NULL DEFAULT 0.0,
                 spam_reason TEXT
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ) ENGINE=InnoDB
             SQL);
     }
 

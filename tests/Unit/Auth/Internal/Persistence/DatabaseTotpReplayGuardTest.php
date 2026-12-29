@@ -155,19 +155,21 @@ final class DatabaseTotpReplayGuardTest extends TestCase
         self::assertNotFalse($stmt);
         self::assertSame(1, (int) $stmt->fetchColumn());
 
-        // Trigger prune by calling markUsed many times to hit the 1/20 probability
-        $baseTime = 1709800000;
-        for ($i = 0; $i < 100; $i++) {
-            $this->guard->markUsed('user-prune-test', 5000 + $i, $baseTime + $i);
-        }
-
-        $stmt = $this->pdo->prepare(
+        // One call in twenty prunes: 2,000 of them would all miss once in 10^44 runs.
+        $remaining = $this->pdo->prepare(
             "SELECT COUNT(*) FROM auth_totp_replay_guard WHERE user_id = 'user-prune-test' AND time_step = 1",
         );
-        $stmt->execute();
-        $remaining = (int) $stmt->fetchColumn();
 
-        self::assertSame(0, $remaining, 'Entries past the retention window should be pruned');
+        for ($i = 0; $i < 2000; $i++) {
+            self::assertTrue($this->guard->markUsed('user-prune-test', 5000 + $i, 1709800000 + $i));
+            $remaining->execute();
+
+            if ((int) $remaining->fetchColumn() === 0) {
+                return;
+            }
+        }
+
+        self::fail('Entries past the retention window should be pruned');
     }
 
     /**

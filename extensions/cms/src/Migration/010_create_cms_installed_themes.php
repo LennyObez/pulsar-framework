@@ -3,14 +3,16 @@
 declare(strict_types=1);
 
 use Pulsar\Database\ConnectionInterface;
-use Pulsar\Database\Driver;
 use Pulsar\Database\Migration\MigrationInterface;
+use Pulsar\Database\Schema\IndexColumn;
+use Pulsar\Database\Schema\IndexOperations;
 use Pulsar\Extension\Cms\Migration\CmsDdl;
 
 return new class implements MigrationInterface {
     public function up(ConnectionInterface $connection): void
     {
         $driver = $connection->driver();
+        $indexes = new IndexOperations($connection);
 
         $connection->execute(CmsDdl::adapt(<<<'SQL'
             CREATE TABLE IF NOT EXISTS cms_installed_themes (
@@ -39,37 +41,19 @@ return new class implements MigrationInterface {
             )
             SQL, $driver));
 
-        // Expression index: PostgreSQL + SQLite support it; MySQL fallback
-        if ($driver === Driver::MySQL) {
-            $connection->execute(<<<'SQL'
-                CREATE UNIQUE INDEX uq_theme_slug_tenant
-                    ON cms_installed_themes (slug, tenant_id)
-                SQL);
-        } else {
-            $connection->execute(<<<'SQL'
-                CREATE UNIQUE INDEX IF NOT EXISTS uq_theme_slug_tenant
-                    ON cms_installed_themes (
-                        slug,
-                        COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000')
-                    )
-                SQL);
-        }
+        $tenant = IndexColumn::nullAs('tenant_id', '00000000-0000-0000-0000-000000000000');
+        $indexes->ensure('cms_installed_themes', 'uq_theme_slug_tenant', ['slug', $tenant], unique: true);
 
-        // Expression + partial index: PostgreSQL + SQLite support it; MySQL fallback
-        if ($driver === Driver::MySQL) {
-            $connection->execute(<<<'SQL'
-                CREATE INDEX uq_theme_active_tenant
-                    ON cms_installed_themes (tenant_id, is_active, deleted_at)
-                SQL);
-        } else {
-            $connection->execute(<<<'SQL'
-                CREATE UNIQUE INDEX IF NOT EXISTS uq_theme_active_tenant
-                    ON cms_installed_themes (
-                        COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000')
-                    )
-                    WHERE is_active = true AND deleted_at IS NULL
-                SQL);
-        }
+        // One active theme per tenant: an engine without partial indexes finds it with this one, and cannot tell
+        // that there are two.
+        $isPartial = $connection->dialect()->supportsPartialIndexes();
+        $indexes->ensure(
+            'cms_installed_themes',
+            'uq_theme_active_tenant',
+            $isPartial ? [$tenant] : ['tenant_id', 'is_active', 'deleted_at'],
+            unique: $isPartial,
+            where: 'is_active = true AND deleted_at IS NULL',
+        );
     }
 
     public function down(ConnectionInterface $connection): void

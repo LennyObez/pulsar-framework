@@ -64,7 +64,7 @@ return new class implements MigrationInterface {
                 state_vector LONGTEXT NOT NULL,
                 version INT NOT NULL DEFAULT 1,
                 updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ) ENGINE=InnoDB
             SQL);
 
         $connection->execute(<<<'SQL'
@@ -77,7 +77,7 @@ return new class implements MigrationInterface {
                 selection_range TEXT,
                 connected_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 last_seen_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ) ENGINE=InnoDB
             SQL);
     }
 

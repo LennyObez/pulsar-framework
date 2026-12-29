@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Pulsar\Database\ConnectionInterface;
 use Pulsar\Database\Migration\MigrationInterface;
+use Pulsar\Database\Schema\IndexColumn;
 use Pulsar\Database\Schema\IndexOperations;
 use Pulsar\Extension\Cms\Migration\CmsDdl;
 
@@ -61,12 +62,18 @@ return new class implements MigrationInterface {
             )
             SQL, $driver));
 
-        $connection->execute(<<<'SQL'
-            CREATE UNIQUE INDEX IF NOT EXISTS uq_field_value_content_field_locale
-                ON cms_content_field_values (content_id, field_id, COALESCE(locale, ''))
-            SQL);
+        $indexes->ensure(
+            'cms_content_field_values',
+            'uq_field_value_content_field_locale',
+            ['content_id', 'field_id', IndexColumn::nullAs('locale', '')],
+            unique: true,
+        );
 
-        $indexes->ensure('cms_content_field_values', 'idx_field_value_string', ['field_id', 'value_string']);
+        $indexes->ensure(
+            'cms_content_field_values',
+            'idx_field_value_string',
+            ['field_id', IndexColumn::long('value_string')],
+        );
 
         $indexes->ensure('cms_content_field_values', 'idx_field_value_int', ['field_id', 'value_int']);
 

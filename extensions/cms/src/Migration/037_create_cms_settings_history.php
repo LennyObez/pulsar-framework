@@ -61,7 +61,7 @@ return new class implements MigrationInterface {
                 new_value TEXT NOT NULL,
                 changed_by VARCHAR(36) NOT NULL,
                 changed_at DATETIME(6) NOT NULL
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ) ENGINE=InnoDB
             SQL);
     }
 

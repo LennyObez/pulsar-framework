@@ -66,15 +66,17 @@ final class ShippedMigrationsContractTest extends TestCase
     public function theTablesOfAnExtensionComeAndGo(Driver $driver, string $name, string $folder): void
     {
         $connection = $this->emptyDatabase($driver);
+        // The accounts are the application's: what an extension keeps for each of them refers to that table.
+        $connection->execute('CREATE TABLE auth_users (id VARCHAR(36) NOT NULL PRIMARY KEY)');
         $repository = new MigrationRepository(["ext:$name" => $folder]);
         $runner = new MigrationRunner($connection, $repository, self::TABLE_OF_THE_RUNNER);
         $versions = array_map(strval(...), array_keys($repository->discover()));
 
         self::assertSame($versions, $runner->runPending());
-        self::assertGreaterThan(1, count(self::tablesOf($connection)));
+        self::assertGreaterThan(2, count(self::tablesOf($connection)));
         self::assertSame([], $runner->runPending(), 'a second run finds nothing to do');
         self::assertSame(array_reverse($versions), $runner->rollbackLastBatch());
-        self::assertSame([self::TABLE_OF_THE_RUNNER], self::tablesOf($connection));
+        self::assertSame(['auth_users', self::TABLE_OF_THE_RUNNER], self::tablesOf($connection));
     }
 
     private function emptyDatabase(Driver $driver): ConnectionInterface

@@ -55,6 +55,9 @@ return new class implements MigrationInterface {
             SQL);
     }
 
+    /**
+     * Of the collation of the database, as the accounts are: MySQL links no two columns that compare text differently.
+     */
     private function upMysql(ConnectionInterface $connection): void
     {
         $connection->execute(<<<'SQL'
@@ -71,7 +74,7 @@ return new class implements MigrationInterface {
                 updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 CONSTRAINT fk_feedback_user
                     FOREIGN KEY (user_id) REFERENCES auth_users(id) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ) ENGINE=InnoDB
             SQL);
     }
 

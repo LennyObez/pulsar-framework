@@ -22788,7 +22788,9 @@
                     "params": [
                         "string $name",
                         "bool $descending",
-                        "?bool $nullsLast"
+                        "?bool $nullsLast",
+                        "?string $nullAs",
+                        "bool $isLong"
                     ],
                     "return": null,
                     "static": false
@@ -22797,6 +22799,21 @@
                     "params": [
                         "string $name",
                         "?bool $nullsLast"
+                    ],
+                    "return": "Pulsar\\Database\\Schema\\IndexColumn",
+                    "static": true
+                },
+                "long": {
+                    "params": [
+                        "string $name"
+                    ],
+                    "return": "Pulsar\\Database\\Schema\\IndexColumn",
+                    "static": true
+                },
+                "nullAs": {
+                    "params": [
+                        "string $name",
+                        "string $value"
                     ],
                     "return": "Pulsar\\Database\\Schema\\IndexColumn",
                     "static": true
@@ -22982,6 +22999,11 @@
                     "return": "bool",
                     "static": false
                 },
+                "indexesForeignKeys": {
+                    "params": [],
+                    "return": "bool",
+                    "static": false
+                },
                 "supportsAddForeignKey": {
                     "params": [],
                     "return": "bool",
@@ -22998,6 +23020,11 @@
                     "static": false
                 },
                 "supportsCheckConstraints": {
+                    "params": [],
+                    "return": "bool",
+                    "static": false
+                },
+                "supportsCheckOnForeignKey": {
                     "params": [],
                     "return": "bool",
                     "static": false

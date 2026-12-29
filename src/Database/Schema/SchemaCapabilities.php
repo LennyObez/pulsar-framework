@@ -199,6 +199,23 @@ final class SchemaCapabilities
     }
 
     /**
+     * Whether the engine keeps an index on the columns of every foreign key, and refuses to drop the last one.
+     */
+    public function indexesForeignKeys(): bool
+    {
+        return $this->driver === Driver::MySQL;
+    }
+
+    /**
+     * Whether a CHECK may read a column that a foreign key empties. MySQL refuses it, and takes one on a virtual column
+     * derived from it.
+     */
+    public function supportsCheckOnForeignKey(): bool
+    {
+        return $this->driver !== Driver::MySQL;
+    }
+
+    /**
      * Whether the driver supports the UNSIGNED modifier on integer types.
      */
     public function supportsUnsigned(): bool

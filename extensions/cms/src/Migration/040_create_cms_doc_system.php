@@ -98,7 +98,7 @@ return new class implements MigrationInterface {
                 is_default BOOLEAN NOT NULL DEFAULT FALSE,
                 is_archived BOOLEAN NOT NULL DEFAULT FALSE,
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ) ENGINE=InnoDB
             SQL);
 
         // Doc sections table. Its unique index is added after the table now rather than
@@ -111,7 +111,7 @@ return new class implements MigrationInterface {
                 sort_order INT NOT NULL DEFAULT 0,
                 CONSTRAINT fk_doc_sections_version
                     FOREIGN KEY (version_id) REFERENCES cms_doc_versions(id) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ) ENGINE=InnoDB
             SQL);
 
         // Doc section translations table
@@ -123,7 +123,7 @@ return new class implements MigrationInterface {
                 PRIMARY KEY (section_id, locale),
                 CONSTRAINT fk_doc_section_translations_section
                     FOREIGN KEY (section_id) REFERENCES cms_doc_sections(id) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ) ENGINE=InnoDB
             SQL);
 
         // Doc feedback table
@@ -135,7 +135,7 @@ return new class implements MigrationInterface {
                 is_helpful BOOLEAN NOT NULL,
                 comment TEXT,
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ) ENGINE=InnoDB
             SQL);
     }
 

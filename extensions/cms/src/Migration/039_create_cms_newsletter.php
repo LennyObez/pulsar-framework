@@ -85,6 +85,9 @@ return new class implements MigrationInterface {
             SQL);
     }
 
+    /**
+     * Of the collation of the database, as the accounts are: MySQL links no two columns that compare text differently.
+     */
     private function upMysql(ConnectionInterface $connection): void
     {
         // Subscribers table
@@ -104,7 +107,7 @@ return new class implements MigrationInterface {
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 CONSTRAINT fk_newsletter_subscribers_user
                     FOREIGN KEY (user_id) REFERENCES auth_users(id) ON DELETE SET NULL
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ) ENGINE=InnoDB
             SQL);
 
         // Campaigns table
@@ -128,7 +131,7 @@ return new class implements MigrationInterface {
                 updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 CONSTRAINT fk_newsletter_campaigns_creator
                     FOREIGN KEY (created_by) REFERENCES auth_users(id) ON DELETE SET NULL
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ) ENGINE=InnoDB
             SQL);
 
         // Sends table
@@ -146,7 +149,7 @@ return new class implements MigrationInterface {
                     FOREIGN KEY (campaign_id) REFERENCES cms_newsletter_campaigns(id) ON DELETE CASCADE,
                 CONSTRAINT fk_newsletter_sends_subscriber
                     FOREIGN KEY (subscriber_id) REFERENCES cms_newsletter_subscribers(id) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ) ENGINE=InnoDB
             SQL);
     }
 

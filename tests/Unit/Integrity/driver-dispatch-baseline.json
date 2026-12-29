@@ -1,6 +1,6 @@
 {
   "_comment": "Files outside src/Database that decide behaviour by naming a Driver case. A RATCHET: this list may shrink, never grow. See DriverDispatchRatchetTest.",
-  "count": 69,
+  "count": 63,
   "files": [
     "extensions/analytics/src/Internal/Repository/DbDailyStatsRepository.php",
     "extensions/analytics/src/Internal/Repository/DbHourlyStatsRepository.php",
@@ -21,12 +21,6 @@
     "extensions/cms/src/Internal/Persistence/DbSettingsRepository.php",
     "extensions/cms/src/Internal/Search/SearchServiceFactory.php",
     "extensions/cms/src/Migration/001_create_cms_contents.php",
-    "extensions/cms/src/Migration/004_create_cms_taxonomies.php",
-    "extensions/cms/src/Migration/005_create_cms_menus.php",
-    "extensions/cms/src/Migration/008_create_cms_redirects.php",
-    "extensions/cms/src/Migration/010_create_cms_installed_themes.php",
-    "extensions/cms/src/Migration/011_create_cms_installed_plugins.php",
-    "extensions/cms/src/Migration/012_create_cms_settings.php",
     "extensions/cms/src/Migration/022_create_cms_promotions.php",
     "extensions/cms/src/Migration/029_add_redirect_soft_delete.php",
     "extensions/cms/src/Migration/033_create_cms_search_indexes.php",

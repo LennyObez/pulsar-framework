@@ -25,7 +25,8 @@ final class CmsDdl
     /**
      * Adapt PostgreSQL DDL to the target driver.
      *
-     * Handles: TIMESTAMPTZ, JSONB, TSVECTOR, DOUBLE PRECISION, DEFAULT NOW().
+     * Handles: TIMESTAMPTZ, JSONB, TSVECTOR, DOUBLE PRECISION, DEFAULT NOW(), the
+     * defaults of TEXT and JSONB columns, and generated columns.
      * Does NOT handle structural differences (indexes, CHECK constraints); those
      * are handled per-migration with driver conditionals.
      */
@@ -42,12 +43,25 @@ final class CmsDdl
                 'TSVECTOR' => 'TEXT',
                 'DOUBLE PRECISION' => 'REAL',
             ]),
-            Driver::MySQL => strtr($sql, [
+            Driver::MySQL => self::inTheOrderOfMySql(strtr($sql, [
                 'TIMESTAMPTZ' => 'DATETIME',
                 'JSONB' => 'JSON',
                 'TSVECTOR' => 'TEXT',
                 'DOUBLE PRECISION' => 'DOUBLE',
-            ]),
+            ])),
         };
+    }
+
+    /**
+     * MySQL gives a default value to a TEXT or a JSON column only when it is written as an expression, and reads
+     * NOT NULL only after what generates a column.
+     */
+    private static function inTheOrderOfMySql(string $sql): string
+    {
+        return (string) preg_replace(
+            ["/\\b(TEXT|JSON)( NOT NULL)? DEFAULT ('[^']*')/", '/NOT NULL (GENERATED ALWAYS AS \(.*?\) STORED)/s'],
+            ['$1$2 DEFAULT ($3)', '$1 NOT NULL'],
+            $sql,
+        );
     }
 }

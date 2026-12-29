@@ -7,6 +7,7 @@ namespace Pulsar\Database\Dialect;
 use Override;
 use Pulsar\Api\Api;
 use Pulsar\Database\DriverVariant;
+use Pulsar\Database\Schema\IndexColumn;
 
 /**
  * MariaDB.
@@ -15,7 +16,7 @@ use Pulsar\Database\DriverVariant;
  * why it is a {@see DriverVariant} rather than a {@see \Pulsar\Database\Driver} case: at
  * the layer `Driver` describes — which driver opens the connection — MariaDB is MySQL.
  *
- * It differs from MySQL in two ways this framework relies on, and inherits the rest.
+ * It differs from MySQL in the ways overridden below, and inherits the rest.
  *
  * @api
  */
@@ -48,6 +49,24 @@ final readonly class MariaDbDialect extends MySqlDialect
     public function supportsIndexIfNotExists(): bool
     {
         return true;
+    }
+
+    /**
+     * MariaDB has no index on an expression.
+     */
+    #[Override]
+    protected function compileIndexColumn(IndexColumn $column): string
+    {
+        return parent::compileIndexColumn(new IndexColumn($column->name, $column->descending, isLong: $column->isLong));
+    }
+
+    /**
+     * MariaDB takes the digest of a long unique text by itself.
+     */
+    #[Override]
+    protected function compileLongKey(string $name): string
+    {
+        return $this->quoteIdentifier($name);
     }
 
     #[Override]
