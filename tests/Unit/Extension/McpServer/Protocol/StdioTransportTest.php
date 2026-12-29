@@ -10,6 +10,10 @@ use PHPUnit\Framework\TestCase;
 use Pulsar\Extension\McpServer\Exception\McpException;
 use Pulsar\Extension\McpServer\Internal\Protocol\StdioTransport;
 
+use function fopen;
+use function str_repeat;
+use function stream_get_contents;
+
 #[CoversClass(StdioTransport::class)]
 final class StdioTransportTest extends TestCase
 {
@@ -34,13 +38,12 @@ final class StdioTransportTest extends TestCase
     #[Test]
     public function writeLineDoesNotThrowForDataWithinLimit(): void
     {
-        $transport = new StdioTransport();
+        $output = fopen('php://memory', 'w+');
+        self::assertIsResource($output);
 
-        // Small data well within limit — writes to STDOUT (harmless in test)
-        $transport->writeLine('{"jsonrpc":"2.0","result":{}}');
+        new StdioTransport(output: $output)->writeLine('{"jsonrpc":"2.0","result":{}}');
 
-        // Reaching here means no exception was thrown
-        self::assertSame(2_097_152, StdioTransport::MAX_MESSAGE_SIZE);
+        self::assertSame('{"jsonrpc":"2.0","result":{}}', stream_get_contents($output, offset: 0));
     }
 
     #[Test]
@@ -55,13 +58,13 @@ final class StdioTransportTest extends TestCase
     }
 
     #[Test]
-    public function writeErrorDoesNotThrow(): void
+    public function writeErrorEndsTheLine(): void
     {
-        $transport = new StdioTransport();
+        $errors = fopen('php://memory', 'w+');
+        self::assertIsResource($errors);
 
-        // writeError writes to STDERR — just verify it doesn't throw
-        $transport->writeError('diagnostic message');
+        new StdioTransport(errors: $errors)->writeError('diagnostic message');
 
-        self::assertInstanceOf(StdioTransport::class, $transport);
+        self::assertSame("diagnostic message\n", stream_get_contents($errors, offset: 0));
     }
 }

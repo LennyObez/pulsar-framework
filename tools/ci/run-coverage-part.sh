@@ -9,6 +9,9 @@
 # and the log is lost with it. A processor and some memory stay free for the
 # agent of the CI and for the databases, which run beside it.
 #
+# What is shown of a part is cut, its lines too: the agent reads the log line by
+# line, and does not come back from one of some megabytes.
+#
 # pcov.directory scopes instrumentation to first-party source. Left at the
 # default it walks vendor/ and the test files as well, which costs time and buys
 # nothing: neither appears in the report's source scope.
@@ -49,13 +52,13 @@ timeout --kill-after=30 900 php -d memory_limit=6G \
     > "$files/output-$part.txt" 2>&1 < /dev/null || status=$?
 
 echo "::group::Coverage part $part of $parts"
-cat "$files/output-$part.txt"
+tail -c 1000000 "$files/output-$part.txt" | cut -b -2000
 echo "::endgroup::"
 echo "Peak memory of the group: $(cat "$group/memory.peak" 2>/dev/null || echo unknown); processes refused: $(cat "$group/pids.events" 2>/dev/null || echo unknown)"
 
 if [ "$status" -ne 0 ]; then
   echo "::error::Part $part ended with $status. Its last events, the test that was running included:"
-  tail -n 5 "$files/events-$part.txt"
+  tail -n 5 "$files/events-$part.txt" | cut -b -2000
 fi
 
 exit "$status"

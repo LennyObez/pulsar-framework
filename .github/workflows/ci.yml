@@ -522,6 +522,7 @@ jobs:
       # The list comes from PHPUnit's own discovery, so a directory added to
       # phpunit.xml enters the parts by itself. Every machine cuts it the same way.
       - name: Cut the suite into parts
+        id: parts
         run: |
           mkdir -p build/coverage
           php -d memory_limit=2G vendor/bin/phpunit \
@@ -532,23 +533,29 @@ jobs:
             build/coverage/tests.xml "$COVERAGE_PARTS" build/coverage/part
 
       # Each part is a step of its own: when a machine stops answering, and its log
-      # is lost with it, the step that was running still says where.
+      # is lost with it, the step that was running still says where. A part runs
+      # whatever the one before it found, so that one run names every failure.
       - name: Part 1 of this machine's 6, with line coverage
         run: bash tools/ci/run-coverage-part.sh "$((MACHINE))" "$COVERAGE_PARTS"
 
       - name: Part 2 of this machine's 6, with line coverage
+        if: ${{ !cancelled() && steps.parts.outcome == 'success' }}
         run: bash tools/ci/run-coverage-part.sh "$((MACHINE + 4))" "$COVERAGE_PARTS"
 
       - name: Part 3 of this machine's 6, with line coverage
+        if: ${{ !cancelled() && steps.parts.outcome == 'success' }}
         run: bash tools/ci/run-coverage-part.sh "$((MACHINE + 8))" "$COVERAGE_PARTS"
 
       - name: Part 4 of this machine's 6, with line coverage
+        if: ${{ !cancelled() && steps.parts.outcome == 'success' }}
         run: bash tools/ci/run-coverage-part.sh "$((MACHINE + 12))" "$COVERAGE_PARTS"
 
       - name: Part 5 of this machine's 6, with line coverage
+        if: ${{ !cancelled() && steps.parts.outcome == 'success' }}
         run: bash tools/ci/run-coverage-part.sh "$((MACHINE + 16))" "$COVERAGE_PARTS"
 
       - name: Part 6 of this machine's 6, with line coverage
+        if: ${{ !cancelled() && steps.parts.outcome == 'success' }}
         run: bash tools/ci/run-coverage-part.sh "$((MACHINE + 20))" "$COVERAGE_PARTS"
 
       - name: Hand over this machine's reports

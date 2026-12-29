@@ -7,6 +7,7 @@ namespace Pulsar\Tests\Unit\Tooling\Support;
 use Pulsar\Tests\Support\Program;
 
 use function array_merge;
+use function array_values;
 use function getenv;
 use function is_file;
 use function is_string;
@@ -67,14 +68,14 @@ trait InvokesShellGate
      *
      * @return array{0: int, 1: string, 2: string} exit code, stdout, stderr
      */
-    protected function runShellGate(string $bash, string $script, string $workingDirectory, array $environment): array
+    protected function runShellGate(string $bash, string $script, string $workingDirectory, array $environment, string ...$arguments): array
     {
         // The parent environment is inherited and then overridden, rather than
         // replaced: git, gh and the shell itself need PATH, HOME and (on Windows)
         // SystemRoot, and a gate handed an empty environment would fail for
         // reasons that have nothing to do with the defect under test.
         return Program::run(
-            [$bash, strtr($script, ['\\' => '/'])],
+            [$bash, strtr($script, ['\\' => '/']), ...array_values($arguments)],
             $workingDirectory,
             array_merge(getenv(), $environment),
         );
