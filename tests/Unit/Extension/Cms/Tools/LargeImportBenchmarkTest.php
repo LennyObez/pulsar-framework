@@ -25,10 +25,10 @@ use Pulsar\Extension\Cms\Tools\ImportConfig;
 use Pulsar\Extension\Cms\Tools\SiteDefinition;
 use Pulsar\Tests\Support\RequiresUninstrumentedRuntime;
 
+use function hrtime;
 use function memory_get_peak_usage;
 use function memory_get_usage;
 use function memory_reset_peak_usage;
-use function microtime;
 use function range;
 use function sprintf;
 
@@ -167,11 +167,11 @@ final class LargeImportBenchmarkTest extends TestCase
         // (memory_get_peak_usage is monotonic across the whole process).
         memory_reset_peak_usage();
         $memBefore = memory_get_usage(true);
-        $startTime = microtime(true);
+        $startTime = hrtime(true) / 1_000_000_000;
 
         $result = $parser->importSiteDefinition($definition, dryRun: true);
 
-        $elapsed = microtime(true) - $startTime;
+        $elapsed = hrtime(true) / 1_000_000_000 - $startTime;
         $peakMemory = memory_get_peak_usage(true);
         $memUsed = $peakMemory - $memBefore;
 
@@ -335,11 +335,11 @@ final class LargeImportBenchmarkTest extends TestCase
         // (memory_get_peak_usage is monotonic across the whole process).
         memory_reset_peak_usage();
         $memBefore = memory_get_usage(true);
-        $startTime = microtime(true);
+        $startTime = hrtime(true) / 1_000_000_000;
 
         $result = $parser->importSiteDefinition($definition, dryRun: false);
 
-        $elapsed = microtime(true) - $startTime;
+        $elapsed = hrtime(true) / 1_000_000_000 - $startTime;
         $peakMemory = memory_get_peak_usage(true);
         $memUsed = $peakMemory - $memBefore;
 

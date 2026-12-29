@@ -15,9 +15,9 @@ use Pulsar\AI\Streaming\StreamContextTransport;
 
 use function fclose;
 use function fwrite;
+use function hrtime;
 use function implode;
 use function iterator_to_array;
-use function microtime;
 use function stream_socket_pair;
 use function strlen;
 
@@ -86,7 +86,7 @@ final class StreamContextTransportTest extends TestCase
         // this read never returns.
 
         $transport = new StreamContextTransport('fake');
-        $started = microtime(true);
+        $started = hrtime(true) / 1_000_000_000;
 
         try {
             iterator_to_array($transport->read($client, 'https://example.test', 1), false);
@@ -97,7 +97,7 @@ final class StreamContextTransportTest extends TestCase
             fclose($server);
         }
 
-        $elapsed = microtime(true) - $started;
+        $elapsed = hrtime(true) / 1_000_000_000 - $started;
         self::assertGreaterThanOrEqual(0.5, $elapsed, 'the idle window must actually be waited out');
         self::assertLessThan(10.0, $elapsed, 'and it must not be waited out for very much longer');
     }

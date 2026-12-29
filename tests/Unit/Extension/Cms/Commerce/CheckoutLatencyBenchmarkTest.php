@@ -32,8 +32,8 @@ use Pulsar\Extension\Cms\Content\DataClassification;
 use Pulsar\Extension\Cms\Internal\Commerce\CheckoutService;
 use Pulsar\Tests\Support\RequiresUninstrumentedRuntime;
 
+use function hrtime;
 use function memory_get_peak_usage;
-use function microtime;
 use function range;
 use function sprintf;
 
@@ -96,7 +96,7 @@ final class CheckoutLatencyBenchmarkTest extends TestCase
         $service->validateCart($cartItems);
 
         // Measure: cart validation + order creation (no payment gateway)
-        $startTime = microtime(true);
+        $startTime = hrtime(true) / 1_000_000_000;
 
         $validation = $service->validateCart($cartItems);
         self::assertTrue($validation->isValid, 'Cart validation should pass');
@@ -115,7 +115,7 @@ final class CheckoutLatencyBenchmarkTest extends TestCase
         // Process payment (no gateway configured = auto-confirm)
         $paymentResult = $service->processPayment($order->id, []);
 
-        $elapsed = microtime(true) - $startTime;
+        $elapsed = hrtime(true) / 1_000_000_000 - $startTime;
         $peakMemory = memory_get_peak_usage(true);
 
         // Output stats
@@ -165,7 +165,7 @@ final class CheckoutLatencyBenchmarkTest extends TestCase
         $service = $this->buildCheckoutService(taxRequired: true);
         $cartItems = $this->buildCartItems(self::CART_ITEM_COUNT);
 
-        $startTime = microtime(true);
+        $startTime = hrtime(true) / 1_000_000_000;
 
         $order = $service->createOrder(
             cartItems: $cartItems,
@@ -178,7 +178,7 @@ final class CheckoutLatencyBenchmarkTest extends TestCase
             ],
         );
 
-        $elapsed = microtime(true) - $startTime;
+        $elapsed = hrtime(true) / 1_000_000_000 - $startTime;
 
         fwrite(STDERR, sprintf(
             "\n[Benchmark] Checkout with tax: %.3f ms | Tax amount: %d | Total: %d\n",
@@ -209,7 +209,7 @@ final class CheckoutLatencyBenchmarkTest extends TestCase
         $service = $this->buildCheckoutService();
         $cartItems = $this->buildCartItems(10);
 
-        $startTime = microtime(true);
+        $startTime = hrtime(true) / 1_000_000_000;
 
         $order = $service->createOrder(
             cartItems: $cartItems,
@@ -222,7 +222,7 @@ final class CheckoutLatencyBenchmarkTest extends TestCase
             ],
         );
 
-        $elapsed = microtime(true) - $startTime;
+        $elapsed = hrtime(true) / 1_000_000_000 - $startTime;
 
         fwrite(STDERR, sprintf(
             "\n[Benchmark] 10-item checkout: %.3f ms | Subtotal: %d | DB executes: %d\n",
