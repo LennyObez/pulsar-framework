@@ -6,17 +6,9 @@ namespace Pulsar\View\Engine;
 
 use Generator;
 use Pulsar\Api\Internal;
-use Pulsar\View\ViewException;
-use Throwable;
 
 use function array_key_exists;
-use function extract;
-use function ob_end_clean;
-use function ob_get_clean;
-use function ob_start;
 use function strlen;
-
-use const EXTR_SKIP;
 
 /**
  * Compile-to-PHP template engine for trusted templates.
@@ -80,8 +72,7 @@ final readonly class TemplateEngine implements TemplateEngineInterface
             $data['__auth'] = new TemplateAuthHelper(null, null);
         }
 
-        $compiled = $this->compiler->compile($template);
-        $output = self::executeIsolated($compiled->compiledPath, $data);
+        $output = CompiledTemplateRunner::output($this->compiler, $template, $data);
 
         // Only the top-level render resolves @extends inheritance
         if ($isTopLevel) {
@@ -144,36 +135,5 @@ final readonly class TemplateEngine implements TemplateEngineInterface
 
             yield $chunk;
         }
-    }
-
-    /**
-     * Execute a compiled template in an isolated scope.
-     *
-     * Uses a static method to avoid per-call closure allocation.
-     * Underscore-suffixed parameter names avoid collision with extracted template variables.
-     *
-     * @param array<string, mixed> $_data_
-     *
-     * @throws ViewException If template execution fails
-     */
-    private static function executeIsolated(string $_path_, array $_data_): string
-    {
-        extract($_data_, EXTR_SKIP);
-
-        ob_start();
-
-        try {
-            include $_path_;
-        } catch (Throwable $e) {
-            ob_end_clean();
-
-            throw ViewException::compilationFailed(
-                $_path_,
-                'execution failed: ' . $e->getMessage(),
-                $e,
-            );
-        }
-
-        return (string) ob_get_clean();
     }
 }

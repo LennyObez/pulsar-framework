@@ -8,18 +8,13 @@ use Generator;
 use NoDiscard;
 use Pulsar\Api\Internal;
 use Pulsar\View\ViewException;
-use Throwable;
 
 use function array_key_exists;
-use function extract;
 use function implode;
 use function ob_end_clean;
-use function ob_get_clean;
 use function ob_start;
 use function strlen;
 use function substr;
-
-use const EXTR_SKIP;
 
 /**
  * True progressive streaming template engine.
@@ -64,9 +59,7 @@ final readonly class ProgressiveStreamingEngine
         $stop = $this->profiler?->start($template);
 
         try {
-            $compiled = $this->compiler->compile($template);
-
-            yield from $this->executeStreaming($compiled->compiledPath, $data, $flushThreshold);
+            yield from $this->executeStreaming($template, $data, $flushThreshold);
         } finally {
             if ($stop !== null) {
                 $stop();
@@ -75,54 +68,48 @@ final readonly class ProgressiveStreamingEngine
     }
 
     /**
-     * Execute a compiled template with progressive output buffering.
+     * Execute a template with progressive output buffering.
      *
      * Uses a chunked output buffer that yields content as it is produced
      * by the template, rather than waiting for full render completion.
      *
-     * @param string $_path_ Compiled template path
-     * @param array<string, mixed> $_data_ Template variables
-     * @param int $_threshold_ Flush threshold in bytes
+     * @param array<string, mixed> $data Template variables
+     * @param int $threshold Flush threshold in bytes
      *
      * @return Generator<int, string, void, void>
      *
      * @throws ViewException If template execution fails
      */
-    private function executeStreaming(string $_path_, array $_data_, int $_threshold_): Generator
+    private function executeStreaming(string $template, array $data, int $threshold): Generator
     {
-        if (!array_key_exists('__env', $_data_)) {
-            $_data_['__env'] = new TemplateInheritance();
+        if (!array_key_exists('__env', $data)) {
+            $data['__env'] = new TemplateInheritance();
         }
 
-        if (!array_key_exists('__auth', $_data_)) {
-            $_data_['__auth'] = new TemplateAuthHelper(null, null);
+        if (!array_key_exists('__auth', $data)) {
+            $data['__auth'] = new TemplateAuthHelper(null, null);
         }
 
-        /** @var TemplateInheritance $__streamEnv */
-        $__streamEnv = $_data_['__env'];
+        /** @var TemplateInheritance $env */
+        $env = $data['__env'];
 
         // @include and @extends need a render callback. It fully renders a
         // sub-template to a string (not streamed), sharing the same $__env so
         // sections/stacks carry over — without it, an inherited template would
         // buffer its sections and stream a blank body.
-        $self = $this;
-        $__streamEnv->setRenderCallback(static function (string $t, array $d = []) use ($self, $_data_): string {
-            return $self->renderToString($t, [...$_data_, ...$d]);
-        });
-
-        extract($_data_, EXTR_SKIP);
+        $env->setRenderCallback(fn(string $t, array $d = []): string => CompiledTemplateRunner::output($this->compiler, $t, [...$data, ...$d]));
 
         /** @var list<string> $chunks */
         $chunks = [];
         $buffer = '';
 
         // Use output buffering with a custom callback that captures chunks
-        ob_start(static function (string $output, int $phase) use (&$chunks, &$buffer, $_threshold_): string {
+        ob_start(static function (string $output, int $phase) use (&$chunks, &$buffer, $threshold): string {
             $buffer .= $output;
 
-            while (strlen($buffer) >= $_threshold_) {
-                $chunks[] = substr($buffer, 0, $_threshold_);
-                $buffer = substr($buffer, $_threshold_);
+            while (strlen($buffer) >= $threshold) {
+                $chunks[] = substr($buffer, 0, $threshold);
+                $buffer = substr($buffer, $threshold);
             }
 
             // Final flush: emit remaining buffer
@@ -132,21 +119,13 @@ final readonly class ProgressiveStreamingEngine
             }
 
             return ''; // Consume all output
-        }, $_threshold_);
+        }, $threshold);
 
         try {
-            include $_path_;
-        } catch (Throwable $e) {
+            CompiledTemplateRunner::run($this->compiler, $template, $data);
+        } finally {
             ob_end_clean();
-
-            throw ViewException::compilationFailed(
-                $_path_,
-                'execution failed: ' . $e->getMessage(),
-                $e,
-            );
         }
-
-        ob_end_clean();
 
         // Yield any remaining content in the buffer
         if ($buffer !== '') {
@@ -158,59 +137,16 @@ final readonly class ProgressiveStreamingEngine
         // inheritance chain to a single composed string and chunk THAT, rather
         // than yielding a blank page. Progressive streaming is necessarily
         // traded away for inherited templates, whose layout wraps all output.
-        if ($__streamEnv->getParent() !== null) {
+        if ($env->getParent() !== null) {
             yield from $this->chunkString(
-                $__streamEnv->renderWithInheritance(implode('', $chunks)),
-                $_threshold_,
+                $env->renderWithInheritance(implode('', $chunks)),
+                $threshold,
             );
         } else {
             foreach ($chunks as $chunk) {
                 yield $chunk;
             }
         }
-    }
-
-    /**
-     * Fully render a sub-template (parent layout or @include) to a string,
-     * sharing the caller's $__env so sections and stacks carry over.
-     *
-     * @param array<string, mixed> $data
-     *
-     * @throws ViewException
-     */
-    private function renderToString(string $template, array $data): string
-    {
-        $compiled = $this->compiler->compile($template);
-
-        return self::executeToString($compiled->compiledPath, $data);
-    }
-
-    /**
-     * Execute a compiled template in an isolated scope and return its output.
-     *
-     * @param array<string, mixed> $_data_
-     *
-     * @throws ViewException If template execution fails
-     */
-    private static function executeToString(string $_path_, array $_data_): string
-    {
-        extract($_data_, EXTR_SKIP);
-
-        ob_start();
-
-        try {
-            include $_path_;
-        } catch (Throwable $e) {
-            ob_end_clean();
-
-            throw ViewException::compilationFailed(
-                $_path_,
-                'execution failed: ' . $e->getMessage(),
-                $e,
-            );
-        }
-
-        return (string) ob_get_clean();
     }
 
     /**

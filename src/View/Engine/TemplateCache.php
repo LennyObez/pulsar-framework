@@ -96,17 +96,22 @@ final readonly class TemplateCache
 
         $dir = dirname($compiledPath);
 
-        // Another visitor may make one of the folders at the same moment: what is missing below it is made at the next try.
-        for ($try = 0; $try < self::MAX_TRIES && !is_dir($dir); ++$try) {
+        for ($try = 1; ; ++$try) {
+            // Another visitor may make one of the folders at the same moment, and somebody may be emptying the cache: what
+            // is missing then is made at the next try.
             @mkdir($dir, 0o755, true);
-        }
 
-        try {
-            // Whole, or not at all: another visitor may be running the file.
-            AtomicFileWriter::write($compiledPath, $compiledOutput);
-            AtomicFileWriter::write($compiledPath . '.meta', $sourceHash);
-        } catch (RuntimeException) {
-            throw ViewException::cacheWriteFailed($compiledPath);
+            try {
+                // Whole, or not at all: another visitor may be running the file.
+                AtomicFileWriter::write($compiledPath, $compiledOutput);
+                AtomicFileWriter::write($compiledPath . '.meta', $sourceHash);
+
+                break;
+            } catch (RuntimeException) {
+                if ($try === self::MAX_TRIES) {
+                    throw ViewException::cacheWriteFailed($compiledPath);
+                }
+            }
         }
 
         return new CompiledTemplate(

@@ -8,18 +8,12 @@ use Generator;
 use NoDiscard;
 use Pulsar\Api\Internal;
 use Pulsar\View\ViewException;
-use Throwable;
 
 use function array_key_exists;
-use function extract;
-use function ob_end_clean;
-use function ob_get_clean;
-use function ob_start;
 use function preg_split;
 use function strlen;
 use function substr;
 
-use const EXTR_SKIP;
 use const PREG_SPLIT_DELIM_CAPTURE;
 use const PREG_SPLIT_NO_EMPTY;
 
@@ -123,9 +117,7 @@ final readonly class StreamingTemplateEngine
      */
     public function streamCompiled(CompiledTemplate $compiled, array $data = [], int $chunkSize = 4096): Generator
     {
-        $output = self::executeIsolated($compiled->compiledPath, $data);
-
-        yield from $this->splitAtDeferBoundaries($output, $chunkSize);
+        yield from $this->splitAtDeferBoundaries(CompiledTemplateRunner::outputOf($compiled, $data), $chunkSize);
     }
 
     /**
@@ -158,8 +150,7 @@ final readonly class StreamingTemplateEngine
             $data['__auth'] = new TemplateAuthHelper(null, null);
         }
 
-        $compiled = $this->compiler->compile($template);
-        $output = self::executeIsolated($compiled->compiledPath, $data);
+        $output = CompiledTemplateRunner::output($this->compiler, $template, $data);
 
         // Only the top-level render resolves @extends inheritance (mirrors
         // TemplateEngine::render). Without this, a child that @extends a layout
@@ -226,34 +217,6 @@ final readonly class StreamingTemplateEngine
         if ($buffer !== '') {
             yield $buffer;
         }
-    }
-
-    /**
-     * Execute a compiled template in an isolated scope.
-     *
-     * @param array<string, mixed> $_data_
-     *
-     * @throws ViewException If template execution fails
-     */
-    private static function executeIsolated(string $_path_, array $_data_): string
-    {
-        extract($_data_, EXTR_SKIP);
-
-        ob_start();
-
-        try {
-            include $_path_;
-        } catch (Throwable $e) {
-            ob_end_clean();
-
-            throw ViewException::compilationFailed(
-                $_path_,
-                'execution failed: ' . $e->getMessage(),
-                $e,
-            );
-        }
-
-        return (string) ob_get_clean();
     }
 
     /**
