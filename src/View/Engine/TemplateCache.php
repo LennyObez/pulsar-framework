@@ -6,11 +6,12 @@ namespace Pulsar\View\Engine;
 
 use NoDiscard;
 use Pulsar\Api\Internal;
+use Pulsar\Support\AtomicFileWriter;
 use Pulsar\View\ViewException;
+use RuntimeException;
 
 use function dirname;
 use function file_get_contents;
-use function file_put_contents;
 use function hash;
 use function is_dir;
 use function is_file;
@@ -20,7 +21,6 @@ use function str_replace;
 use function unlink;
 
 use const DIRECTORY_SEPARATOR;
-use const LOCK_EX;
 
 /**
  * Manages compiled template caching with content-hash validation.
@@ -32,6 +32,9 @@ use const LOCK_EX;
 #[Internal(reason: 'Cache management is an engine implementation detail')]
 final readonly class TemplateCache
 {
+    /** More than the folders that a template is deep in: each try finds at least one more of them. */
+    private const int MAX_TRIES = 32;
+
     public function __construct(
         private string $cachePath,
     ) {}
@@ -93,20 +96,17 @@ final readonly class TemplateCache
 
         $dir = dirname($compiledPath);
 
-        if (!is_dir($dir) && !@mkdir($dir, 0o755, true)) {
-            throw ViewException::cacheWriteFailed($compiledPath);
+        // Another visitor may make one of the folders at the same moment: what is missing below it is made at the next try.
+        for ($try = 0; $try < self::MAX_TRIES && !is_dir($dir); ++$try) {
+            @mkdir($dir, 0o755, true);
         }
 
-        $written = file_put_contents($compiledPath, $compiledOutput, LOCK_EX);
-
-        if ($written === false) {
+        try {
+            // Whole, or not at all: another visitor may be running the file.
+            AtomicFileWriter::write($compiledPath, $compiledOutput);
+            AtomicFileWriter::write($compiledPath . '.meta', $sourceHash);
+        } catch (RuntimeException) {
             throw ViewException::cacheWriteFailed($compiledPath);
-        }
-
-        $metaWritten = file_put_contents($compiledPath . '.meta', $sourceHash, LOCK_EX);
-
-        if ($metaWritten === false) {
-            throw ViewException::cacheWriteFailed($compiledPath . '.meta');
         }
 
         return new CompiledTemplate(

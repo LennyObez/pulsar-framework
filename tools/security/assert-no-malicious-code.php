@@ -492,6 +492,14 @@ const REVIEWED = [
                 . 'ARRAY, so no shell is involved.',
         ],
     ],
+    'tests/Unit/View/Engine/TemplateCacheTest.php' => [
+        'process-spawn' => [
+            'count' => 1,
+            'reason' => 'Has several PHP processes ask for the same pages at the same moment, as first '
+                . 'visitors do. proc_open is given an ARRAY that starts with PHP_BINARY and the path '
+                . 'of a fixture beside the test, so no shell is involved.',
+        ],
+    ],
     'tests/Unit/Integrity/Support/DriverDispatchScanner.php' => [
         'shell-command' => [
             'count' => 1,

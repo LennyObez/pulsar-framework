@@ -40,6 +40,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The first visitors of a page get it whole, however many come together.** A compiled template is written beside its place and put there at one stroke, and visitors who make its folders at the same moment do not stop each other.
 - **`DlpScanMiddleware`, `HtmlAwareDlpScanner` and `LogDlpFilter` accept a `SensitiveDataClassifierInterface`** instead of the final `SensitivePatternRegistry`. A widening: every existing call still type-checks, and each consumer can now be given another classifier.
 - **`DlpScanResult::__construct()` gains a trailing `DlpScanStatus $status = DlpScanStatus::Completed`.** It says whether the content was examined. Existing calls keep compiling; code that builds a result for content it did not read must now say so.
 
