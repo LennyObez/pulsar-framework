@@ -41,11 +41,11 @@ final class AtomicFileWriter
         $dir = dirname($path);
         $tmp = $dir . DIRECTORY_SEPARATOR . '.tmp.' . bin2hex(random_bytes(8));
 
-        if (@file_put_contents($tmp, $content) === false) {
-            throw new RuntimeException(sprintf('Failed to write temporary file: %s', $tmp));
-        }
-
         try {
+            if (@file_put_contents($tmp, $content) === false) {
+                throw new RuntimeException(sprintf('Failed to write temporary file: %s', $tmp));
+            }
+
             if (PHP_OS_FAMILY === 'Windows' && is_file($path)) {
                 if (!@unlink($path)) {
                     throw new RuntimeException(sprintf(
@@ -63,6 +63,7 @@ final class AtomicFileWriter
                 ));
             }
         } catch (RuntimeException $e) {
+            // A disk without room may hold the beginning of it, and each new try would leave one more.
             @unlink($tmp);
 
             throw $e;

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Pulsar\Tests\Unit\Support;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Pulsar\Support\AtomicFileWriter;
 use RuntimeException;
@@ -16,9 +18,15 @@ use function hash;
 use function hash_file;
 use function is_dir;
 use function mkdir;
+use function proc_close;
+use function proc_open;
 use function rmdir;
+use function scandir;
+use function stream_get_contents;
 use function sys_get_temp_dir;
 use function unlink;
+
+use const PHP_BINARY;
 
 #[CoversClass(AtomicFileWriter::class)]
 final class AtomicFileWriterTest extends TestCase
@@ -100,6 +108,31 @@ final class AtomicFileWriterTest extends TestCase
 
         $files = glob($this->tempDir . DIRECTORY_SEPARATOR . '.tmp.*');
         self::assertSame([], $files ?: []);
+    }
+
+    /**
+     * Whoever comes to a full disk tries again and again: nothing may pile up there, and what was written before stays.
+     */
+    #[Test]
+    #[RequiresOperatingSystemFamily('Linux')]
+    #[TestWith(['0'])]
+    #[TestWith(['8'])]
+    public function a_disk_without_room_keeps_what_it_had_and_nothing_else(string $blocks): void
+    {
+        $path = "$this->tempDir/page.php";
+        AtomicFileWriter::write($path, 'the page of yesterday');
+        $process = proc_open(
+            ['sh', '-c', 'trap "" XFSZ; ulimit -f ' . $blocks . '; exec "$0" "$@"', PHP_BINARY, __DIR__ . '/Fixture/write-without-room.php', $path],
+            [1 => ['pipe', 'w']],
+            $pipes,
+        );
+        self::assertIsResource($process);
+        $said = (string) stream_get_contents($pipes[1]);
+        proc_close($process);
+
+        self::assertStringStartsWith('Failed to write temporary file', $said);
+        self::assertSame('the page of yesterday', file_get_contents($path));
+        self::assertSame(['.', '..', 'page.php'], scandir($this->tempDir));
     }
 
     #[Test]

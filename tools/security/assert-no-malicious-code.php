@@ -500,6 +500,15 @@ const REVIEWED = [
                 . 'of a fixture beside the test, so no shell is involved.',
         ],
     ],
+    'tests/Unit/Support/AtomicFileWriterTest.php' => [
+        'process-spawn' => [
+            'count' => 1,
+            'reason' => 'Writes in a process that may write only so many bytes in a file, which only a '
+                . 'shell can ask of the system before it starts PHP. Its command is a literal and one '
+                . 'of the two numbers of the test; what follows are arguments that the shell hands on '
+                . 'as they are.',
+        ],
+    ],
     'tests/Unit/Integrity/Support/DriverDispatchScanner.php' => [
         'shell-command' => [
             'count' => 1,
