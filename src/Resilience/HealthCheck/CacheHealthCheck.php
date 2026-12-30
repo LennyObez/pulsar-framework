@@ -8,7 +8,9 @@ use Override;
 use Psr\SimpleCache\CacheInterface;
 use Throwable;
 
+use function bin2hex;
 use function microtime;
+use function random_bytes;
 use function round;
 use function sprintf;
 
@@ -20,7 +22,7 @@ use function sprintf;
  */
 final readonly class CacheHealthCheck implements HealthCheckInterface
 {
-    private const string SENTINEL_KEY = '_pulsar_health_check';
+    private const string SENTINEL_PREFIX = '_pulsar_health_check_';
 
     private const string SENTINEL_VALUE = '1';
 
@@ -43,11 +45,7 @@ final readonly class CacheHealthCheck implements HealthCheckInterface
         $start = microtime(true);
 
         try {
-            $this->cache->set(self::SENTINEL_KEY, self::SENTINEL_VALUE, 30);
-
-            $retrieved = $this->cache->get(self::SENTINEL_KEY);
-
-            $this->cache->delete(self::SENTINEL_KEY);
+            $retrieved = $this->writeAndRead();
 
             $elapsed = (microtime(true) - $start) * 1000.0;
 
@@ -80,6 +78,22 @@ final readonly class CacheHealthCheck implements HealthCheckInterface
                 sprintf('Cache check failed: %s', $e->getMessage()),
                 round($elapsed, 2),
             );
+        }
+    }
+
+    /**
+     * Under a key of its own: another check at the same moment would delete a shared one before this one reads it, and a
+     * cache that is well would be called ill.
+     */
+    private function writeAndRead(): mixed
+    {
+        $key = self::SENTINEL_PREFIX . bin2hex(random_bytes(8));
+        $this->cache->set($key, self::SENTINEL_VALUE, 30);
+
+        try {
+            return $this->cache->get($key);
+        } finally {
+            $this->cache->delete($key);
         }
     }
 }
