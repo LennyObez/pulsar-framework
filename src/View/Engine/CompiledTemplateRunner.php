@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pulsar\View\Engine;
 
 use Error;
+use ErrorException;
 use Pulsar\Api\Internal;
 use Pulsar\View\ViewException;
 use Throwable;
@@ -109,8 +110,9 @@ final class CompiledTemplateRunner
             // Not include, which goes on without the file: the page would be empty.
             require $_path_;
         } catch (Throwable $e) {
-            // An error of this very file is that of the line above: the template has files of its own.
-            return $e instanceof Error && $e->getFile() === __FILE__
+            // An error of this very file is that of the line above: the template has files of its own. It is an ErrorException
+            // where the application turns the warnings of PHP into exceptions.
+            return ($e instanceof Error || $e instanceof ErrorException) && $e->getFile() === __FILE__
                 ? false
                 : throw ViewException::compilationFailed($_path_, 'execution failed: ' . $e->getMessage(), $e);
         }

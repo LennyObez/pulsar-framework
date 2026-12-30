@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pulsar\Tests\Unit\View\Engine;
 
 use Error;
+use ErrorException;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -21,6 +22,7 @@ use Pulsar\View\Engine\TemplateEngine;
 use Pulsar\View\ViewConfig;
 use Pulsar\View\ViewException;
 
+use function error_reporting;
 use function file_put_contents;
 use function implode;
 use function iterator_to_array;
@@ -31,6 +33,7 @@ use function set_error_handler;
 use function stream_wrapper_register;
 use function stream_wrapper_unregister;
 
+use const E_ALL;
 use const E_WARNING;
 
 /**
@@ -86,6 +89,32 @@ final class CompiledTemplateRunnerTest extends FilesystemTestCase
 
         self::assertSame(self::PAGE, $this->page($engine));
         self::assertSame([0, 0], [EmptiedFolder::$beforeRuns, EmptiedFolder::$beforeNames], 'it was emptied under this visitor');
+    }
+
+    /**
+     * An application may turn each warning of PHP into an exception, that of the missing file too.
+     */
+    #[Test]
+    #[TestWith(['at once'])]
+    #[TestWith(['in pieces'])]
+    #[TestWith(['in pieces of one size'])]
+    #[TestWith(['as it is made'])]
+    public function anApplicationWhereWarningsAreExceptionsGivesTheWholePageToo(string $engine): void
+    {
+        // But for those that the code silences. PHPUnit lowers this level for its own handler.
+        $level = error_reporting(E_ALL);
+        set_error_handler(static fn(int $level, string $message, string $file, int $line): bool => (error_reporting() & $level) === 0
+            ? true
+            : throw new ErrorException($message, 0, $level, $file, $line), E_WARNING);
+        EmptiedFolder::$beforeRuns = 3;
+
+        try {
+            self::assertSame(self::PAGE, $this->page($engine));
+            self::assertSame(0, EmptiedFolder::$beforeRuns, 'it was emptied under this visitor');
+        } finally {
+            restore_error_handler();
+            error_reporting($level);
+        }
     }
 
     /**
